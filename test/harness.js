@@ -432,6 +432,29 @@ await scenario("عدّاد كل ذكر لوحده: بيتزود ويتصفّر �
   assert(s4.counts["sleep:1"] === 1, "التصفير مسح ذكر تاني");
 });
 
+await scenario("مواقيت الصلاة: بترجع الأوقات والهجري وطريقة الحساب", async ({ env }) => {
+  const initData = signInit(424246, env.TELEGRAM_TOKEN);
+  const d = await apiPost(env, "/api/prayer", { initData, lat: 30.05, lon: 31.24 });
+  assert(d.ok === true, "الطلب فشل: " + JSON.stringify(d));
+  assert(d.times && d.times.fajr === "05:10" && d.times.isha === "18:20", "المواقيت غلط: " + JSON.stringify(d.times));
+  assert(d.hijri && /1448/.test(d.hijri), "التاريخ الهجري ناقص: " + d.hijri);
+  assert(Number(d.method) === 5 && /مساحة/.test(d.methodName), "طريقة الحساب مش مذكورة: " + JSON.stringify({m:d.method, n:d.methodName}));
+  assert(/aladhan/i.test(d.source), "المصدر مش مذكور: " + d.source);
+  assert(d.fallback === false, "طلعت fallback من غير سبب");
+});
+
+await scenario("مواقيت من غير موقع بترجع القاهرة كبديل", async ({ env }) => {
+  const initData = signInit(424247, env.TELEGRAM_TOKEN);
+  const d = await apiPost(env, "/api/prayer", { initData });
+  assert(d.ok === true && d.fallback === true, "ما رجعش بديل: " + JSON.stringify(d));
+  assert(d.city === "القاهرة", "اسم المدينة البديلة غلط: " + d.city);
+});
+
+await scenario("مواقيت بتترفض من غير توقيع تليجرام", async ({ env }) => {
+  const bad = await apiPost(env, "/api/prayer", { lat: 30, lon: 31 });
+  assert(bad.ok === false, "قبل طلب من غير توقيع");
+});
+
 await scenario("الأذكار بترجع أبواب ونصوص وأعداد", async ({ env }) => {
   const initData = signInit(424245, env.TELEGRAM_TOKEN);
   const d = await apiPost(env, "/api/adhkar", { initData });

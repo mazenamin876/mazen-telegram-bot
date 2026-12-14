@@ -82,7 +82,9 @@ setInterval(function () {
       st.textContent = "*{animation:none!important;transition:none!important}";
       d.head.appendChild(st);
     }
-    var t = d.getElementById("tab-adhkar"); if (t) { t.click(); done = 1; } return;
+    if (step === "welcome") { done = 3; return; }
+    var tabId = step.indexOf("top") === 0 ? "tab-top" : "tab-adhkar";
+    var t = d.getElementById(tabId); if (t) { t.click(); done = 1; } return;
   }
   if (done === 1) {
     if (!d.querySelector(".srow")) return;

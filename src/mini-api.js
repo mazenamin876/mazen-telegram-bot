@@ -174,6 +174,52 @@ function adhkarPayload() {
   };
 }
 
+
+// ---------- مواقيت الصلاة: AlAdhan، من غير أي مفتاح ----------
+const PRAYER_CACHE_TTL = 60 * 60 * 12;
+const CAIRO = { lat: 30.0444, lon: 31.2357 };
+const METHOD_NAMES = {
+  5: "الهيئة المصرية العامة للمساحة",
+  4: "جامعة أم القرى",
+  3: "رابطة العالم الإسلامي",
+  2: "الجمعية الإسلامية بأمريكا الشمالية",
+  1: "جامعة العلوم الإسلامية بكراتشي",
+  0: "شيعي إثنا عشري",
+};
+
+function cleanTime(v) {
+  return String(v || "").split(" ")[0].trim();
+}
+
+async function fetchPrayerTimes(env, cfg, lat, lon, date) {
+  const method = Number((cfg && cfg.prayer && cfg.prayer.method) || 5);
+  const [y, m, d] = date.split("-");
+  const url =
+    `https://api.aladhan.com/v1/timings/${d}-${m}-${y}` +
+    `?latitude=${lat}&longitude=${lon}&method=${method}`;
+  const res = await fetch(url, { headers: { accept: "application/json" } });
+  if (!res.ok) throw new Error("aladhan " + res.status);
+  const j = await res.json();
+  const t = j && j.data && j.data.timings;
+  if (!t) throw new Error("aladhan payload");
+  const h = j.data.date && j.data.date.hijri;
+  return {
+    date,
+    times: {
+      fajr: cleanTime(t.Fajr),
+      sunrise: cleanTime(t.Sunrise),
+      dhuhr: cleanTime(t.Dhuhr),
+      asr: cleanTime(t.Asr),
+      maghrib: cleanTime(t.Maghrib),
+      isha: cleanTime(t.Isha),
+    },
+    hijri: h ? `${h.day} ${h.month.ar} ${h.year}` : "",
+    method,
+    methodName: METHOD_NAMES[method] || "طريقة رقم " + method,
+    source: "AlAdhan (api.aladhan.com)",
+  };
+}
+
 export async function handleMiniApi(env, cfg, store, path, body) {
   const tgUser = await verifyInitData(body.initData, env.TELEGRAM_TOKEN);
   if (!tgUser.ok) return { ok: false, error: tgUser.error };
@@ -276,6 +322,29 @@ export async function handleMiniApi(env, cfg, store, path, body) {
     if (t && [33, 99, 100, 1000].includes(t)) st.targets[k] = t;
     if (action !== "state") await putJSON(store, key, st, 60 * 60 * 24 * 365);
     return { ok: true, counts: st.counts, targets: st.targets };
+  }
+
+  if (path === "/api/prayer") {
+    const lat = Number(body.lat);
+    const lon = Number(body.lon);
+    const okLat = Number.isFinite(lat) && Math.abs(lat) <= 90;
+    const okLon = Number.isFinite(lon) && Math.abs(lon) <= 180;
+    const useLat = okLat ? lat : CAIRO.lat;
+    const useLon = okLon ? lon : CAIRO.lon;
+    const fallback = !(okLat && okLon);
+    const key = `pr:${useLat.toFixed(2)},${useLon.toFixed(2)},${today.date}`;
+    let data = null;
+    const cached = await getJSON(store, key, null);
+    if (cached && cached.times && cached.times.fajr) data = cached;
+    if (!data) {
+      try {
+        data = await fetchPrayerTimes(env, cfg, useLat, useLon, today.date);
+        await putJSON(store, key, data, PRAYER_CACHE_TTL);
+      } catch (e) {
+        return { ok: false, error: "المواقيت مش متاحة دلوقتي" };
+      }
+    }
+    return { ok: true, fallback, city: fallback ? "القاهرة" : "موقعك الحالي", ...data };
   }
 
   if (path === "/api/top") {

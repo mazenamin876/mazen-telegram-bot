@@ -73,12 +73,14 @@ export function renderMiniApp() {
   .move{text-align:center;font-size:16px;font-weight:700;margin:10px 0 0}
   .move.up{color:var(--green)} .move.down{color:var(--red)} .move.same{color:var(--muted)}
 
-  .tabs{position:fixed;inset:auto 0 0 0;max-width:520px;margin-inline:auto;display:flex;gap:6px;
-    padding:10px 12px calc(10px + env(safe-area-inset-bottom));
-    background:linear-gradient(180deg,rgba(11,16,32,.2),rgba(11,16,32,.96));backdrop-filter:blur(10px)}
-  .tab{flex:1;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--muted);border-radius:16px;
-    padding:12px 6px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer}
-  .tab.on{background:linear-gradient(180deg,var(--card2),var(--card));color:var(--ink);border-color:rgba(255,255,255,.18)}
+  .tabs{position:fixed;inset:auto 0 0 0;max-width:520px;margin-inline:auto;display:flex;gap:4px;
+    padding:8px 10px calc(9px + env(safe-area-inset-bottom));
+    background:linear-gradient(180deg,rgba(11,16,32,.15),rgba(8,11,22,.97) 45%);backdrop-filter:blur(14px)}
+  .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;background:transparent;border:0;
+    color:var(--muted);font-family:inherit;font-size:11px;font-weight:700;padding:8px 4px 6px;
+    border-radius:16px;cursor:pointer;transition:background .18s,color .18s}
+  .tab i{font-style:normal;font-size:19px;line-height:1}
+  .tab.on{background:rgba(139,92,246,.16);color:var(--ink)}
 
   .board{position:relative}
   .row{display:flex;align-items:center;gap:12px;padding:13px 10px;border-radius:14px;margin-bottom:6px;
@@ -139,25 +141,75 @@ export function renderMiniApp() {
   .spin{width:26px;height:26px;border-radius:50%;border:3px solid rgba(255,255,255,.15);border-top-color:var(--violet);
     margin:30px auto;animation:sp .8s linear infinite}
   @keyframes sp{to{transform:rotate(360deg)}}
+
+  /* ---------- كارت المواقيت (رأس التطبيق) ---------- */
+  .pcard{background:linear-gradient(165deg,#25315f,#171d3c 58%,#121731);border:1px solid rgba(255,255,255,.09);
+    border-radius:26px;padding:16px;margin-bottom:10px;box-shadow:0 22px 46px -28px rgba(0,0,0,.95)}
+  .phead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .phead b{display:block;font-size:15px;font-weight:800}
+  .phead small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+  .pmain{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px 0 12px}
+  .pnext small{display:block;color:var(--muted);font-size:12px;margin-bottom:4px}
+  .pnext b{display:block;font-size:26px;font-weight:800;line-height:1.25}
+  .pnext em{font-style:normal;color:var(--gold);font-size:14px;font-weight:800}
+  .pcd{text-align:center;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:18px;
+    padding:10px 14px;min-width:116px}
+  .pcd b{display:block;font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}
+  .pcd small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+  .pstrip{display:flex;justify-content:space-between;gap:5px;border-top:1px solid var(--line);padding-top:10px}
+  .pp{flex:1;text-align:center;border-radius:14px;padding:7px 2px;border:1px solid transparent}
+  .pp small{display:block;color:var(--muted);font-size:11px}
+  .pp b{display:block;font-size:13px;margin-top:3px;font-variant-numeric:tabular-nums;font-weight:800}
+  .pp.now{background:rgba(61,220,151,.12);border-color:rgba(61,220,151,.4)}
+  .pp.now small,.pp.now b{color:var(--ink)}
+  .psrc{color:#7d88b3;font-size:10.5px;text-align:center;margin-top:10px;line-height:1.8}
+
+  .stats{display:flex;gap:6px;margin-bottom:10px}
+  .stat{flex:1;background:rgba(255,255,255,.035);border:1px solid var(--line);border-radius:14px;
+    padding:8px 6px;text-align:center;line-height:1.2}
+  .stat b{display:block;font-size:15px;font-weight:800}
+  .stat small{color:var(--muted);font-weight:600;font-size:10.5px}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="top">
-    <div class="chip"><b id="points">0</b><small>نقطة</small></div>
-    <div class="chip"><b id="rankTitle">مبتدئ</b><small>رتبتك</small></div>
-    <div class="chip"><b id="rankPos">—</b><small>المركز</small></div>
-    <div class="chip"><b id="streak">0</b><small>أيام متتالية</small></div>
+  <section class="pcard">
+    <div class="phead">
+      <div>
+        <b id="pcity">القاهرة</b>
+        <small id="phijri">—</small>
+      </div>
+    </div>
+    <div class="pmain">
+      <div class="pnext">
+        <small>الصلاة الجاية</small>
+        <b id="pnext">—</b>
+        <em id="pnextt">—</em>
+      </div>
+      <div class="pcd">
+        <b id="pcd">--:--:--</b>
+        <small>فاضل</small>
+      </div>
+    </div>
+    <div class="pstrip" id="pstrip"></div>
+    <div class="psrc" id="psrc">المواقيت: AlAdhan</div>
+  </section>
+
+  <div class="stats">
+    <div class="stat"><b id="points">0</b><small>نقطة</small></div>
+    <div class="stat"><b id="rankTitle">مبتدئ</b><small>رتبتك</small></div>
+    <div class="stat"><b id="rankPos">—</b><small>المركز</small></div>
+    <div class="stat"><b id="streak">0</b><small>أيام متتالية</small></div>
   </div>
   <div class="bar"><i id="prog"></i></div>
   <div id="view"><div class="spin"></div></div>
 </div>
 
 <div class="tabs">
-  <button class="tab on" id="tab-play" type="button">🎯 العب</button>
-  <button class="tab" id="tab-adhkar" type="button">📿 الأذكار</button>
-  <button class="tab" id="tab-quran" type="button">📖 القرآن</button>
-  <button class="tab" id="tab-top" type="button">🏆 المتصدرين</button>
+  <button class="tab on" id="tab-play" type="button"><i>🎯</i><span>العب</span></button>
+  <button class="tab" id="tab-adhkar" type="button"><i>📿</i><span>الأذكار</span></button>
+  <button class="tab" id="tab-quran" type="button"><i>📖</i><span>القرآن</span></button>
+  <button class="tab" id="tab-top" type="button"><i>🏆</i><span>المتصدرين</span></button>
 </div>
 
 <script>
@@ -575,6 +627,123 @@ export function renderMiniApp() {
     });
   }
 
+  /* ---------- ٠) مواقيت الصلاة + التاريخ الهجري ---------- */
+  var PRAYERS = [
+    { k: "fajr", n: "الفجر" },
+    { k: "dhuhr", n: "الظهر" },
+    { k: "asr", n: "العصر" },
+    { k: "maghrib", n: "المغرب" },
+    { k: "isha", n: "العشاء" }
+  ];
+  var pray = { times: null, timer: null, lastNext: null };
+
+  function two(n){ return (n < 10 ? "0" : "") + n; }
+  function minsOf(hhmm){ var p = String(hhmm || "").split(":"); return Number(p[0]) * 60 + Number(p[1]); }
+  function fmtClock(hhmm){
+    var m = minsOf(hhmm); if (!isFinite(m)) return "—";
+    var h24 = Math.floor(m / 60), mi = m % 60;
+    var h12 = h24 % 12; if (h12 === 0) h12 = 12;
+    return h12 + ":" + two(mi) + (h24 < 12 ? " ص" : " م");
+  }
+
+  function paintStrip(nextKey){
+    var host = document.getElementById("pstrip");
+    if (!host || !pray.times) return;
+    if (pray.lastNext === nextKey && host.children.length === PRAYERS.length) return;
+    pray.lastNext = nextKey;
+    var html = "";
+    for (var i = 0; i < PRAYERS.length; i++) {
+      var pr = PRAYERS[i];
+      var t = pray.times[pr.k];
+      html += '<div class="pp' + (pr.k === nextKey ? " now" : "") + '"><small>' + pr.n +
+              '</small><b>' + esc(fmtClock(t)) + '</b></div>';
+    }
+    host.innerHTML = html;
+  }
+
+  function tick(){
+    if (!pray.times) return;
+    var now = new Date();
+    var nowMin = now.getHours() * 60 + now.getMinutes();
+    var nowSec = nowMin * 60 + now.getSeconds();
+    var next = null, nextMin = null, tomorrow = false;
+    for (var i = 0; i < PRAYERS.length; i++) {
+      var m = minsOf(pray.times[PRAYERS[i].k]);
+      if (isFinite(m) && m > nowMin) { next = PRAYERS[i]; nextMin = m; break; }
+    }
+    if (!next) { next = PRAYERS[0]; nextMin = minsOf(pray.times.fajr) + 24 * 60; tomorrow = true; }
+    var left = nextMin * 60 - nowSec;
+    if (left < 0) left = 0;
+    var hh = Math.floor(left / 3600), mm = Math.floor((left % 3600) / 60), ss = left % 60;
+    var cd = document.getElementById("pcd");
+    if (cd) cd.textContent = two(hh) + ":" + two(mm) + ":" + two(ss);
+    var el = document.getElementById("pnext");
+    if (el) el.textContent = next.n + (tomorrow ? " (بكرة)" : "");
+    var et = document.getElementById("pnextt");
+    if (et) et.textContent = fmtClock(pray.times[next.k]);
+    paintStrip(next.k);
+  }
+
+  function loadPrayer(){
+    var settled = false;
+    function go(lat, lon){
+      api("/api/prayer", { lat: lat, lon: lon }).then(function(d){
+        if (!d || !d.ok || !d.times) {
+          var s = document.getElementById("psrc");
+          if (s) s.textContent = (d && d.error) || "المواقيت مش متاحة دلوقتي";
+          return;
+        }
+        pray.times = d.times;
+        var city = document.getElementById("pcity");
+        if (city) city.textContent = d.city || "القاهرة";
+        var hij = document.getElementById("phijri");
+        if (hij) hij.textContent = d.hijri || "";
+        var src = document.getElementById("psrc");
+        if (src) src.textContent = "المواقيت: " + d.source + " · طريقة الحساب: " + d.methodName;
+        tick();
+        if (!pray.timer) pray.timer = setInterval(tick, 1000);
+      }).catch(function(){
+        var s = document.getElementById("psrc");
+        if (s) s.textContent = "المواقيت مش متاحة دلوقتي";
+      });
+    }
+    function cairo(){ if (settled) return; settled = true; go(30.0444, 31.2357); }
+    function byBrowser(){
+      if (settled) return;
+      try {
+        if (navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(
+            function(p){ if (settled) return; settled = true; go(p.coords.latitude, p.coords.longitude); },
+            cairo,
+            { timeout: 7000, maximumAge: 10 * 60 * 1000, enableHighAccuracy: false }
+          );
+          setTimeout(function(){ if (!settled) cairo(); }, 9000);
+          return;
+        }
+      } catch (e) {}
+      cairo();
+    }
+    // الأول: إذن الموقع بتاع تليجرام نفسه، وبعده إذن المتصفح، وبعدهم القاهرة.
+    try {
+      var tg = window.Telegram && window.Telegram.WebApp;
+      var lm = tg && tg.LocationManager;
+      if (lm && typeof lm.init === "function") {
+        lm.init(function(){
+          try {
+            if (lm.isLocationAvailable === false) { byBrowser(); return; }
+            lm.getLocation(function(d){
+              if (d && typeof d.latitude === "number") { if (!settled) { settled = true; go(d.latitude, d.longitude); } }
+              else byBrowser();
+            });
+          } catch (e) { byBrowser(); }
+        });
+        setTimeout(function(){ if (!settled) byBrowser(); }, 8000);
+        return;
+      }
+    } catch (e) {}
+    byBrowser();
+  }
+
   document.getElementById("tab-play").addEventListener("click", screenWelcome);
   document.getElementById("tab-adhkar").addEventListener("click", function () {
     state.current = null;   // من التاب تحت: نبدأ من القائمة دايمًا
@@ -584,6 +753,7 @@ export function renderMiniApp() {
   document.getElementById("tab-top").addEventListener("click", loadTop);
   document.addEventListener("visibilitychange", function(){ if (document.hidden) stopPolling(); });
 
+  loadPrayer();
   api("/api/tasbih", { action: "state" }).then(function(d){ if (d.ok) state.tasbih = { counts: d.counts || {}, targets: d.targets || {} }; }).catch(function(){});
   api("/api/top", {}).then(paint).catch(function(){});
   screenWelcome();
