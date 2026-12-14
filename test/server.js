@@ -71,38 +71,33 @@ http
 <iframe id="f" src="/app?tgWebAppData=${encodeURIComponent(init)}"></iframe>
 <script>
 var step = ${JSON.stringify(step)};
+var acts = step === "welcome" ? [] : step.split(",").filter(Boolean);
+var openTab = step.indexOf("top") === 0 ? "tab-top" : "tab-adhkar";
 var f = document.getElementById("f");
-var done = 0;
+var ai = -1;
 setInterval(function () {
   var d; try { d = f.contentDocument; } catch (e) { return; }
   if (!d || !d.body) return;
-  if (done === 0) {
-    if (!d.getElementById("noanim")) {
-      var st = d.createElement("style"); st.id = "noanim";
-      st.textContent = "*{animation:none!important;transition:none!important}";
-      d.head.appendChild(st);
-    }
-    if (step === "welcome") { done = 3; return; }
-    var tabId = step.indexOf("top") === 0 ? "tab-top" : "tab-adhkar";
-    var t = d.getElementById(tabId); if (t) { t.click(); done = 1; } return;
+  if (!d.getElementById("noanim")) {
+    var st = d.createElement("style"); st.id = "noanim";
+    st.textContent = "*{animation:none!important;transition:none!important}";
+    d.head.appendChild(st);
   }
-  if (done === 1) {
-    if (!d.querySelector(".srow")) return;
-    done = 2;
-    if (step.indexOf("tab:") === 0) {
-      var chips = d.querySelectorAll(".tchip"); var i = Number(step.slice(4));
-      if (chips[i]) { chips[i].click(); done = 3; }
-    } else if (step.indexOf("row:") === 0) {
-      var rows = d.querySelectorAll(".srow"); var j = Number(step.slice(4));
-      if (rows[j]) { rows[j].click(); done = 3; }
-    }
+  if (ai === -1) {
+    if (step === "welcome") { ai = 99; return; }
+    var t = d.getElementById(openTab);
+    if (t) { t.click(); ai = 0; }
     return;
   }
-  if (done === 2 && step.indexOf("row:") === 0) {
-    var rows2 = d.querySelectorAll(".srow"); var k = Number(step.slice(4));
-    if (rows2[k]) { rows2[k].click(); done = 3; }
-  }
-}, 120);
+  if (ai >= acts.length) return;
+  var a = acts[ai], kind = a.split(":")[0], idx = Number(a.split(":")[1] || 0);
+  var sel = kind === "tab" ? ".tchip" : kind === "open" ? ".cmore" : kind === "cell" ? ".cell" : "";
+  if (!sel) { ai++; return; }
+  var els = d.querySelectorAll(sel);
+  if (!els.length || !els[idx]) return;
+  els[idx].click();
+  ai++;
+}, 150);
 </script>`);
       return;
     }

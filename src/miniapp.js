@@ -169,6 +169,23 @@ export function renderMiniApp() {
     padding:8px 6px;text-align:center;line-height:1.2}
   .stat b{display:block;font-size:15px;font-weight:800}
   .stat small{color:var(--muted);font-weight:600;font-size:10.5px}
+
+  /* ---------- خانات الأذكار ---------- */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:8px}
+  .cell{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:16px;padding:10px 9px 8px;
+    display:flex;flex-direction:column;justify-content:space-between;min-height:104px;cursor:pointer;
+    transition:transform .1s,background .2s,border-color .2s}
+  .cell:active{transform:scale(.97)}
+  .cell.done{background:rgba(61,220,151,.12);border-color:rgba(61,220,151,.45)}
+  .clabel{font-size:12px;line-height:1.65;font-weight:700;color:var(--ink);display:-webkit-box;
+    -webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .cnum{display:flex;align-items:baseline;gap:1px;margin-top:8px;font-variant-numeric:tabular-nums;
+    direction:ltr;justify-content:flex-start}
+  .cnum b{font-size:16px;font-weight:800;color:var(--gold)}
+  .cnum i{font-style:normal;font-size:12px;color:var(--muted);font-weight:700}
+  .cell.done .cnum b{color:var(--green)}
+  .cmore{background:none;border:0;padding:4px 0 0;margin:0;color:#8ea0d8;font-family:inherit;font-size:10.5px;
+    font-weight:700;cursor:pointer;text-align:right}
 </style>
 </head>
 <body>
@@ -242,7 +259,7 @@ export function renderMiniApp() {
   var state = {
     q: null, answered: false, screen: "welcome",
     round: { level: 0, index: 0, score: 0, correct: 0, startRank: null },
-    tasbih: { counts: {}, targets: {} }, adhkar: null, adhSource: "", adhTab: null, current: null,
+    tasbih: { counts: {}, targets: {} }, adhkar: null, adhSource: "", adhTab: null, current: null, cellIndex: {},
     topTimer: null, lastOrder: []
   };
 
@@ -500,17 +517,18 @@ export function renderMiniApp() {
     // مسار الـ API (لسه مش مربوط): بيتحط هنا بدل السطر اللي فوق.
   }
 
-  /* ---------- ٦) الأذكار: قائمة أولًا، وبعدين عدّاد لكل ذكر ---------- */
+  /* ---------- ٦) الأذكار: خانات صغيرة، كل خانة عدّاد لوحدها ---------- */
   var FREE_DHIKR = {
     key: "free",
     label: "تسبيح حر: سبحان الله · الحمد لله · الله أكبر · لا إله إلا الله",
     text: "سبحان الله — الحمد لله — الله أكبر — لا إله إلا الله",
     count: 33,
+    ref: "",
   };
 
   function adhChapters(){
     var list = (state.adhkar || []).slice();
-    list.push({ id: "free", title: "تسبيح حر", entries: [FREE_DHIKR] });
+    list.push({ id: "free", title: "تسبيح حر", cells: [FREE_DHIKR] });
     return list;
   }
 
@@ -520,9 +538,28 @@ export function renderMiniApp() {
   }
 
   function savedCount(key){ return state.tasbih.counts[key] || 0; }
-  function targetOf(entry){
-    var t = state.tasbih.targets[entry.key];
-    return t || entry.count || 33;
+  function targetOf(cell){
+    var t = state.tasbih.targets[cell.key];
+    return t || cell.count || 33;
+  }
+
+  function cellHtml(c){
+    var n = savedCount(c.key);
+    var t = targetOf(c);
+    return '<div class="cell' + (n >= t ? " done" : "") + '" data-k="' + esc(c.key) + '">' +
+             '<span class="clabel">' + esc(c.label) + '</span>' +
+             '<span class="cnum"><b>' + n + '</b><i>/' + t + '</i></span>' +
+             '<button class="cmore" type="button" data-open="' + esc(c.key) + '">النص</button>' +
+           '</div>';
+  }
+
+  function paintCell(el, key){
+    var c = state.cellIndex[key];
+    if (!el || !c) return;
+    var n = savedCount(key);
+    var t = targetOf(c);
+    el.querySelector(".cnum").innerHTML = '<b>' + n + '</b><i>/' + t + '</i>';
+    el.className = "cell" + (n >= t ? " done" : "");
   }
 
   function renderAdhkar(){
@@ -546,64 +583,77 @@ export function renderMiniApp() {
     var current = null;
     for (var i = 0; i < chapters.length; i++) if (chapters[i].id === tab) current = chapters[i];
 
+    state.cellIndex = {};
+    var cells = (current && current.cells) ? current.cells : [];
+    cells.forEach(function(c){ state.cellIndex[c.key] = c; });
+
     var html = '<div class="chips" style="flex-wrap:wrap;justify-content:flex-start;margin-bottom:12px">' +
       chapters.map(function(ch){
         return '<button class="tchip' + (ch.id === tab ? " on" : "") + '" type="button" data-ch="' + ch.id + '">' +
                esc(ch.tab || ch.title) + '</button>';
       }).join("") + '</div>';
 
-    html += '<div class="card"><div class="qtag">' + esc(current ? current.title : "الأذكار") + '</div>' +
-            '<p class="sub" style="margin:0 0 10px;font-size:13px;color:#b9c2e0">اختار الذكر، وهيتفتح عدّاده لوحده.</p>';
-    (current ? current.entries : []).forEach(function(e){
-      var done = savedCount(e.key);
-      var target = targetOf(e);
-      html += '<div class="srow" data-k="' + esc(e.key) + '">' +
-              '<div class="sname" style="font-size:15px;line-height:1.7">' + esc(e.label) + '</div>' +
-              '<div class="sayah">' + (done ? '<i class="dotok"></i>' : "") + "×" + target + '</div></div>';
-    });
-    html += '</div>';
+    html += '<div class="card">' +
+              '<div class="qtag">' + esc(current ? current.title : "الأذكار") + '</div>' +
+              '<p class="sub" style="margin:0 0 12px;font-size:12.5px;color:#b9c2e0">دوس على الخانة تعدّ، و«النص» يفتحلك الذكر كامل.</p>' +
+              '<div class="grid">' + cells.map(cellHtml).join("") + '</div>' +
+            '</div>';
     html += '<div class="muted">المصدر: ' + esc(state.adhSource || "حصن المسلم") + ' — نص بس، مفيش صوت.</div>';
     view.innerHTML = html;
 
     Array.prototype.forEach.call(view.querySelectorAll(".tchip"), function(b){
       b.addEventListener("click", function(){ state.adhTab = b.dataset.ch; state.current = null; renderAdhkar(); });
     });
-    Array.prototype.forEach.call(view.querySelectorAll(".srow"), function(row){
-      row.addEventListener("click", function(){
-        var key = row.dataset.k;
-        var entries = current ? current.entries : [];
-        for (var j = 0; j < entries.length; j++) if (entries[j].key === key) {
-          state.current = { entry: entries[j], chapter: current.title };
+    Array.prototype.forEach.call(view.querySelectorAll(".cell"), function(cell){
+      cell.addEventListener("click", function(ev){
+        var key = cell.dataset.k;
+        var open = ev.target && ev.target.dataset ? ev.target.dataset.open : null;
+        if (open) {
+          state.current = { cell: state.cellIndex[open], chapter: current ? current.title : "" };
           renderDhikr(state.current);
           return;
         }
+        var before = savedCount(key);
+        state.tasbih.counts[key] = before + 1;
+        buzz((before + 1) % 10 === 0 ? 40 : 12);
+        paintCell(cell, key);
+        api("/api/tasbih", { action: "inc", key: key }).then(function(d){
+          if (d && d.ok) state.tasbih = { counts: d.counts || {}, targets: d.targets || {} };
+        }).catch(function(){});
       });
     });
   }
 
+  function targetChoices(cell){
+    var base = [cell.count || 33, 33, 99, 100];
+    var out = [];
+    base.forEach(function(n){ if (out.indexOf(n) < 0) out.push(n); });
+    return out.slice(0, 4);
+  }
+
   function renderDhikr(cur){
-    var e = cur.entry;
+    var e = cur.cell;
     var count = savedCount(e.key);
     var target = targetOf(e);
     view.innerHTML =
       '<div class="card">' +
         '<button class="btn ghost" id="back" type="button" style="margin:0 0 12px">→ رجوع للأذكار</button>' +
-        '<div class="qtag">' + esc(cur.chapter) + '</div>' +
+        '<div class="qtag">' + esc(cur.chapter || "الأذكار") + '</div>' +
         '<p class="dch" style="font-size:16px;line-height:2">' + esc(e.text) + '</p>' +
         '<div class="dial" id="dial"><div><b id="tcount">' + count + '</b><span>من ' + target + '</span></div></div>' +
-        '<div class="chips">' + [33,99,100,1000].map(function(n){
+        '<div class="chips">' + targetChoices(e).map(function(n){
           return '<button class="tchip' + (n===target?" on":"") + '" type="button" data-target="' + n + '">' + n + '</button>';
         }).join("") + '</div>' +
         '<button class="ghost2" id="reset" type="button">تصفير العدّاد</button>' +
         (e.ref ? '<details class="refbox"><summary>التخريج من الكتاب</summary><p>' + esc(e.ref) + '</p></details>' : "") +
-        '<p class="muted" style="padding-top:8px">العدّاد محفوظ لصاحب البوت، وكل ذكر ليه عدّاده.</p>' +
+        '<p class="muted" style="padding-top:8px">العدّاد محفوظ لصاحب البوت، وكل خانة ليها عدّادها.</p>' +
       '</div>';
     document.getElementById("back").addEventListener("click", function(){ state.current = null; renderAdhkar(); });
     document.getElementById("dial").addEventListener("click", function(){
-      buzz(12);
-      state.tasbih.counts[e.key] = (state.tasbih.counts[e.key] || 0) + 1;
+      var before = savedCount(e.key);
+      state.tasbih.counts[e.key] = before + 1;
+      buzz((before + 1) % 10 === 0 ? 40 : 12);
       document.getElementById("tcount").textContent = state.tasbih.counts[e.key];
-      if (state.tasbih.counts[e.key] % 10 === 0) buzz(40);
       api("/api/tasbih", { action: "inc", key: e.key }).then(function(d){
         if (d.ok) state.tasbih = { counts: d.counts || {}, targets: d.targets || {} };
       }).catch(function(){});

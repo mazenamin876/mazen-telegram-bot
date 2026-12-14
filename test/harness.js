@@ -455,18 +455,67 @@ await scenario("مواقيت بتترفض من غير توقيع تليجرام"
   assert(bad.ok === false, "قبل طلب من غير توقيع");
 });
 
-await scenario("الأذكار بترجع أبواب ونصوص وأعداد", async ({ env }) => {
+await scenario("الأذكار بترجع أبواب وخانات وأعداد", async ({ env }) => {
   const initData = signInit(424245, env.TELEGRAM_TOKEN);
   const d = await apiPost(env, "/api/adhkar", { initData });
   assert(d.ok && d.chapters.length >= 5, "أبواب ناقصة");
-  const all = d.chapters.flatMap((c) => c.entries);
-  assert(all.length > 50, "نصوص قليلة");
+  const all = d.chapters.flatMap((c) => c.cells);
+  assert(all.length > 50, "خانات قليلة: " + all.length);
   assert(all.every((e) => typeof e.count === "number" && e.count >= 1), "عدد ناقص");
   assert(all.some((e) => e.count > 1), "مفيش ولا ذكر بعدد أكبر من واحد");
-  assert(all.every((e) => e.key && e.label && e.text), "ذكر من غير مفتاح أو عنوان");
+  assert(all.every((e) => e.key && e.label && e.text), "خانة من غير مفتاح أو عنوان");
   assert(new Set(all.map((e) => e.key)).size === all.length, "فيه مفاتيح مكررة");
   assert(d.source && /حصن المسلم/.test(d.source), "المصدر مش مذكور: " + d.source);
   assert(!all.some((e) => /^الحمد لله وحده/.test(e.text)), "سطر افتتاح الباب ظاهر كذكر بعدد");
+});
+
+await scenario("الأذكار متقسّمة لخانات من غير ما يتغير ولا حرف", async () => {
+  const { ADHKAR } = await import("../src/data/adhkar.js");
+  const { splitEntry } = await import("../src/features/adhkar-parts.js");
+  const chapter = (id) => ADHKAR.chapters[id].entries;
+  const ap = chapter("after_prayer");
+
+  // أذكار بعد الصلاة: التسبيح ٣٣/٣٣/٣٣ والتهليل لوحده
+  const tasbih = splitEntry(ap[3].text);
+  assert(tasbih.length === 4, "عدد أجزاء التسبيح غلط: " + tasbih.length);
+  assert(tasbih[0].text === "سبحان الله" && tasbih[0].count === 33, "سبحان الله غلط");
+  assert(tasbih[1].text === "والحمد لله" && tasbih[1].count === 33, "الحمد لله غلط");
+  assert(tasbih[2].text === "والله أكبر" && tasbih[2].count === 33, "الله أكبر غلط");
+  assert(/^لا إله إلا الله وحده لا شريك له/.test(tasbih[3].text) && tasbih[3].count === 1, "التهليل غلط");
+
+  // الاستغفار بعد الصلاة: استغفار ٣ ثم «اللهم أنت السلام»
+  const first = splitEntry(ap[0].text);
+  assert(first.length === 2 && first[0].count === 3 && /^اللهم أنت السلام/.test(first[1].text), "أول ذكر بعد الصلاة غلط");
+
+  // النوم: ثلاث تسبيحات بأعدادها
+  const sleep = splitEntry(chapter("sleep")[7].text);
+  assert(sleep.length === 3 && sleep[2].count === 34, "تسبيح النوم غلط: " + JSON.stringify(sleep.map((p) => p.count)));
+
+  // كل جزء لازم يكون نصه موجود حرفيًا في الأصل، ومفيش حرف اتغير
+  for (const [cid, ch] of Object.entries(ADHKAR.chapters)) {
+    ch.entries.forEach((e, i) => {
+      splitEntry(e.text).forEach((p) => {
+        assert(e.text.includes(p.text), `الجزء مش موجود حرفيًا في ${cid}[${i}]: ${p.text.slice(0, 30)}`);
+        assert(p.text.trim() === p.text, `مسافات زيادة في ${cid}[${i}]`);
+      });
+    });
+  }
+
+  // اللي الكتاب سايبه ذكر واحد بعدد واحد يفضل ذكر واحد
+  const quls = splitEntry(chapter("morning")[2].text);
+  assert(quls.length === 1 && quls[0].count === 3, "المعوذات اتقسمت وهي ذكر واحد");
+});
+
+await scenario("خانة التسبيح بعد الصلاة ليها عدّاد مستقل", async ({ env }) => {
+  const initData = signInit(424248, env.TELEGRAM_TOKEN);
+  await apiPost(env, "/api/tasbih", { initData, action: "inc", key: "after_prayer:3:0" });
+  await apiPost(env, "/api/tasbih", { initData, action: "inc", key: "after_prayer:3:0" });
+  const s = await apiPost(env, "/api/tasbih", { initData, action: "inc", key: "after_prayer:3:1" });
+  assert(s.counts["after_prayer:3:0"] === 2, "عدّاد سبحان الله غلط");
+  assert(s.counts["after_prayer:3:1"] === 1, "عدّاد الحمد لله غلط");
+  const d = await apiPost(env, "/api/adhkar", { initData });
+  const keys = d.chapters.flatMap((c) => c.cells.map((x) => x.key));
+  assert(keys.includes("after_prayer:3:0") && keys.includes("after_prayer:3:3"), "مفاتيح الخانات مش مطابقة");
 });
 
 await scenario("بنك الأسئلة كبير ومصادره كاملة", async () => {

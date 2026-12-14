@@ -6,6 +6,7 @@ import { cairoDate } from "./time.js";
 import { dailyQuestion, byId, pointsFor, visibleBank, getWeekly, leaderboard, rankOf } from "./features/quiz.js";
 import { ADHKAR } from "./data/adhkar.js";
 import { ADHKAR_ORDER } from "./features/adhkar.js";
+import { splitEntry, countOf, partKey } from "./features/adhkar-parts.js";
 
 const DAY_TTL = 60 * 60 * 48;
 
@@ -117,18 +118,6 @@ async function award(store, week, uid, name, correct, points, today) {
 }
 
 // تقدير عدد التكرار من نص الذكر نفسه (حصن المسلم بيقول "ثلاثاً" و"سبعاً"...)
-function countFor(text) {
-  const t = String(text || "");
-  if (/أربع(اً|ا|ة)?\s*وثلاثين|أربعاً وثلاثين/.test(t)) return 34;
-  if (/ثلاث(اً|ا)?\s*وثلاثين|ثلاثاً وثلاثين/.test(t)) return 33;
-  if (/مائة|مئة/.test(t)) return 100;
-  if (/سبع(اً|ا| مرات)/.test(t)) return 7;
-  if (/عشر(ة)? مرات|عشر مرات/.test(t)) return 10;
-  if (/ثلاث(اً|ا)?( مرات)?\b|ثلاث مرات/.test(t)) return 3;
-  if (/مرتين|مرّتين/.test(t)) return 2;
-  return 1;
-}
-
 function shortLabel(text) {
   const t = String(text || "").replace(/\s+/g, " ").trim();
   if (t.length <= 62) return t;
@@ -155,21 +144,22 @@ function adhkarPayload() {
     chapters: ADHKAR_ORDER.map((id) => {
       const ch = ADHKAR.chapters[id];
       if (!ch) return null;
-      return {
-        id,
-        title: ch.title,
-        tab: TAB_LABEL[id] || ch.title,
-        entries: ch.entries
-          .map((e, i) => ({
-            key: `${id}:${i}`,
-            label: shortLabel(e.text),
-            text: e.text,
-            count: countFor(e.text),
-            ref: e.note || "",
-          }))
+      const cells = [];
+      ch.entries.forEach((e, i) => {
+        const parts = splitEntry(e.text);
+        parts.forEach((part, j) => {
           // سطر افتتاح الباب في الكتاب مش ذكر بعدد، فمش بيتعرض في القائمة
-          .filter((e) => !PREAMBLE.test(e.text)),
-      };
+          if (PREAMBLE.test(part.text)) return;
+          cells.push({
+            key: partKey(id, i, j, parts.length),
+            label: shortLabel(part.text),
+            text: part.text,
+            count: part.count,
+            ref: e.note || "",
+          });
+        });
+      });
+      return { id, title: ch.title, tab: TAB_LABEL[id] || ch.title, cells };
     }).filter(Boolean),
   };
 }
