@@ -125,7 +125,7 @@ export function renderMiniApp() {
   .entry{padding:14px 0;border-bottom:1px solid var(--line)}
   .entry:last-child{border-bottom:0}
   .muted{color:var(--muted);font-size:13px;text-align:center;padding:18px 0}
-  .srow{display:flex;justify-content:space-between;align-items:center;padding:14px 6px;border-bottom:1px solid var(--line);cursor:pointer}
+  .srow{display:flex;justify-content:space-between;align-items:center;padding:14px 6px;border-bottom:1px solid var(--line);cursor:pointer;text-decoration:none;color:inherit}
   .srow:last-child{border-bottom:0}
   .snum{width:34px;height:34px;border-radius:12px;background:rgba(255,255,255,.06);display:grid;place-items:center;
     font-weight:800;color:var(--muted);flex:none;font-size:13px}
@@ -350,17 +350,34 @@ export function renderMiniApp() {
     var rows = d.rows || [];
     var order = rows.map(function(r){ return String(r.k || r.name); });
     var moved = order.some(function(k, i){ return prev[i] !== k; });
+    var before = {};
+    var oldBoard = document.getElementById("board");
+    if (oldBoard && animate) {
+      Array.prototype.forEach.call(oldBoard.querySelectorAll(".row"), function(n){
+        before[n.dataset.k] = n.getBoundingClientRect().top;
+      });
+    }
     view.innerHTML =
       '<div class="card"><div class="live"><span class="dot"></span> بيتحدث لوحده · الترتيب الأسبوعي</div>' +
       '<div class="board" id="board">' + (rows.length ? rows.map(rowHTML).join("") : '<p class="muted">مفيش حد لسه. العب وكون الأول 🎯</p>') + '</div>' +
       (d.rank ? '<p class="sub" style="margin-top:14px">مكانك الحالي: المركز ' + d.rank + ' · ' + esc(d.rankTitle || "") + '</p>' : '') +
       '</div>';
     state.lastOrder = order;
-    if (animate && moved) {
-      var nodes = view.querySelectorAll(".row");
-      Array.prototype.forEach.call(nodes, function(n){
+    if (animate) {
+      Array.prototype.forEach.call(view.querySelectorAll(".row"), function(n){
+        var oldTop = before[n.dataset.k];
+        if (oldTop == null) return;
+        var dy = oldTop - n.getBoundingClientRect().top;
+        if (Math.abs(dy) < 2) return;
+        n.style.transition = "none";
+        n.style.transform = "translateY(" + dy + "px)";
         n.classList.add("moved");
-        n.style.animation = "in .45s ease both";
+        requestAnimationFrame(function(){
+          requestAnimationFrame(function(){
+            n.style.transition = "transform .55s cubic-bezier(.2,.8,.2,1)";
+            n.style.transform = "";
+          });
+        });
       });
     }
   }
@@ -392,26 +409,40 @@ export function renderMiniApp() {
   function loadQuran(){
     setTab("quran"); state.screen = "quran"; stopPolling(); setProgress(0);
     var html = '<div class="card"><div class="qtag">المصحف</div>' +
-      '<p class="q" style="font-size:17px;margin-bottom:10px">اختار سورة</p>';
+      '<p class="q" style="font-size:17px;margin-bottom:6px">اختار سورة</p>' +
+      '<p class="sub" style="margin:0 0 12px;font-size:12px">القراءة بتفتح على موقع ' + esc(QURAN_SOURCE_NAME) + ' (' + esc(QURAN_SOURCE_HOST) + ')</p>';
     SURAHS.forEach(function(s){
-      html += '<div class="srow" data-n="' + s.n + '"><div class="snum">' + s.n + '</div>' +
-              '<div class="sname">' + esc(s.name) + '</div><div class="sayah">' + s.ayahs + ' آية</div></div>';
+      html += '<a class="srow" href="' + surahUrl(s.n) + '" target="_blank" rel="noopener" data-n="' + s.n + '">' +
+              '<div class="snum">' + s.n + '</div>' +
+              '<div class="sname">' + esc(s.name) + '</div><div class="sayah">' + s.ayahs + ' آية</div></a>';
     });
     html += '</div>';
     view.innerHTML = html;
     Array.prototype.forEach.call(view.querySelectorAll(".srow"), function(row){
-      row.addEventListener("click", function(){ openSurah(Number(row.dataset.n)); });
+      row.addEventListener("click", function(ev){
+        if (ev && ev.preventDefault) ev.preventDefault();
+        openSurah(Number(row.dataset.n));
+      });
     });
   }
 
+  // وضع القراءة: "link" = بنفتح صفحة السورة على الموقع المصدر.
+  // لو اتقرر نستخدم API بعدين، بيتغيّر لـ "api" وبيتضاف رندر للنص هنا بس، من غير إعادة كتابة القسم.
+  var QURAN_MODE = "link";
+  var QURAN_SOURCE_NAME = "سورة قرآن";
+  var QURAN_SOURCE_HOST = "surahquran.com";
+  function surahUrl(n){ return "https://" + QURAN_SOURCE_HOST + "/" + n + ".html"; }
+
   function openSurah(n){
-    setTab("quran"); state.screen = "quran";
-    var surah = null;
-    for (var i = 0; i < SURAHS.length; i++) if (SURAHS[i].n === n) surah = SURAHS[i];
-    view.innerHTML = '<div class="card"><div class="qtag">' + esc(surah ? surah.name : "سورة") + '</div>' +
-      '<div class="soon"><b>قيد التجهيز</b><span>النص هيتحمّل من المصدر اللي اتختار، وما هيظهرش هنا غير لما يتم ربطه.</span></div>' +
-      '<button class="btn ghost" id="backq" type="button">رجوع للسور</button></div>';
-    document.getElementById("backq").addEventListener("click", loadQuran);
+    if (QURAN_MODE === "link") {
+      var url = surahUrl(n);
+      try {
+        if (window.Telegram && Telegram.WebApp && Telegram.WebApp.openLink) { Telegram.WebApp.openLink(url); return; }
+      } catch (e) {}
+      window.open(url, "_blank", "noopener");
+      return;
+    }
+    // مسار الـ API (لسه مش مربوط): بيتحط هنا بدل السطر اللي فوق.
   }
 
   /* ---------- ٦) الأذكار والتسبيح ---------- */
