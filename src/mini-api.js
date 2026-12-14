@@ -137,6 +137,8 @@ function shortLabel(text) {
   return (sp > 32 ? cut.slice(0, sp) : cut) + "…";
 }
 
+const PREAMBLE = /^الحمد لله وحده\s*[،,]\s*والصلاة والسلام على من لا نبي بعده/;
+
 const TAB_LABEL = {
   morning: "الصباح والمساء",
   sleep: "النوم",
@@ -157,13 +159,16 @@ function adhkarPayload() {
         id,
         title: ch.title,
         tab: TAB_LABEL[id] || ch.title,
-        entries: ch.entries.map((e, i) => ({
-          key: `${id}:${i}`,
-          label: shortLabel(e.text),
-          text: e.text,
-          count: countFor(e.text),
-          ref: e.note || "",
-        })),
+        entries: ch.entries
+          .map((e, i) => ({
+            key: `${id}:${i}`,
+            label: shortLabel(e.text),
+            text: e.text,
+            count: countFor(e.text),
+            ref: e.note || "",
+          }))
+          // سطر افتتاح الباب في الكتاب مش ذكر بعدد، فمش بيتعرض في القائمة
+          .filter((e) => !PREAMBLE.test(e.text)),
       };
     }).filter(Boolean),
   };

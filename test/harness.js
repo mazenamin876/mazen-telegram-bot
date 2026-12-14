@@ -443,6 +443,7 @@ await scenario("الأذكار بترجع أبواب ونصوص وأعداد", a
   assert(all.every((e) => e.key && e.label && e.text), "ذكر من غير مفتاح أو عنوان");
   assert(new Set(all.map((e) => e.key)).size === all.length, "فيه مفاتيح مكررة");
   assert(d.source && /حصن المسلم/.test(d.source), "المصدر مش مذكور: " + d.source);
+  assert(!all.some((e) => /^الحمد لله وحده/.test(e.text)), "سطر افتتاح الباب ظاهر كذكر بعدد");
 });
 
 await scenario("بنك الأسئلة كبير ومصادره كاملة", async () => {
