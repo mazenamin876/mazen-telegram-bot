@@ -1,0 +1,8 @@
+# إعداد مؤقت لفحص مخزن KV محلياً. مش بيتنشر.
+name = "kvcheck"
+main = "kvcheck.js"
+compatibility_date = "2026-12-01"
+
+[[kv_namespaces]]
+binding = "BOT_KV"
+id = "local-test-namespace"

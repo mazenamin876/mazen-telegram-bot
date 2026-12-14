@@ -1,0 +1,15 @@
+{
+  "name": "mazen-telegram-bot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "بوت تليجرام عربي مجاني: مواقيت الصلاة، أذكار، تلخيص، ترجمة، سيرة ذاتية، تصحيح، ومسابقة إسلامية. Cloudflare Workers.",
+  "scripts": {
+    "test": "node test/harness.js",
+    "local": "node test/server.js",
+    "deploy": "npx wrangler deploy",
+    "dev": "npx wrangler dev",
+    "kv": "npx wrangler kv namespace create BOT_KV"
+  }
+}
