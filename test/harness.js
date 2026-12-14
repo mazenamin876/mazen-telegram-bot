@@ -4,7 +4,7 @@
 
 import worker, { handleUpdate } from "../src/index.js";
 import { loadConfig } from "../src/config.js";
-import { resetMemoryStore } from "../src/store.js";
+import { resetMemoryStore, createStore, putJSON } from "../src/store.js";
 import { QUIZ } from "../src/data/quiz.js";
 import { buildPrompt } from "../src/features/model.js";
 
@@ -415,21 +415,83 @@ await scenario("الإجابة بتمنح نقط والمتصدرين بيظهر
   assert(top.ok && top.rows.some((r) => r.me), "المستخدم مش في المتصدرين");
 });
 
-await scenario("عدّاد كل ذكر لوحده: بيتزود ويتصفّر ويتحفظ وبيحفظ الهدف", async ({ env }) => {
+await scenario("عدّاد كل ذكر لوحده: بيتزود ويتصفّر ويتحفظ وبيوقف عند هدفه", async ({ env }) => {
   const initData = signInit(424244, env.TELEGRAM_TOKEN);
   const s0 = await apiPost(env, "/api/tasbih", { initData, action: "state" });
-  assert(s0.ok && !s0.counts["morning:0"], "البداية مش صفر: " + JSON.stringify(s0));
-  await apiPost(env, "/api/tasbih", { initData, action: "inc", key: "morning:0", target: 99 });
-  const s2 = await apiPost(env, "/api/tasbih", { initData, action: "inc", key: "morning:0" });
-  assert(s2.counts["morning:0"] === 2, "عدّاد الصباح مش 2: " + JSON.stringify(s2.counts));
-  assert(s2.targets["morning:0"] === 99, "الهدف مش 99");
+  assert(s0.ok && !s0.counts["morning:2"], "البداية مش صفر: " + JSON.stringify(s0));
+  // morning:2 (المعوذتين) عدده في المصدر 3، فما ينفعش يعدّي 3
+  await apiPost(env, "/api/tasbih", { initData, action: "inc", key: "morning:2" });
+  const s2 = await apiPost(env, "/api/tasbih", { initData, action: "inc", key: "morning:2" });
+  assert(s2.counts["morning:2"] === 2, "عدّاد الصباح مش 2: " + JSON.stringify(s2.counts));
+  await apiPost(env, "/api/tasbih", { initData, action: "inc", key: "morning:2" });
+  const s3 = await apiPost(env, "/api/tasbih", { initData, action: "inc", key: "morning:2" });
+  assert(s3.counts["morning:2"] === 3, "العدّاد عدّى هدفه: " + JSON.stringify(s3.counts));
   await apiPost(env, "/api/tasbih", { initData, action: "inc", key: "sleep:1" });
-  const s3 = await apiPost(env, "/api/tasbih", { initData, action: "state" });
-  assert(s3.counts["sleep:1"] === 1, "عدّاد تاني ما اتحفظش لوحده");
-  assert(s3.counts["morning:0"] === 2, "عدّاد الصباح اتلغبط لما زوّدنا ذكر تاني");
-  const s4 = await apiPost(env, "/api/tasbih", { initData, action: "reset", key: "morning:0" });
-  assert(s4.counts["morning:0"] === 0, "التصفير ما اشتغلش");
-  assert(s4.counts["sleep:1"] === 1, "التصفير مسح ذكر تاني");
+  const s4 = await apiPost(env, "/api/tasbih", { initData, action: "state" });
+  assert(s4.counts["sleep:1"] === 1, "عدّاد تاني ما اتحفظش لوحده");
+  assert(s4.counts["morning:2"] === 3, "عدّاد الصباح اتلغبط لما زوّدنا ذكر تاني");
+  const s5 = await apiPost(env, "/api/tasbih", { initData, action: "reset", key: "morning:2" });
+  assert(s5.counts["morning:2"] === 0, "التصفير ما اشتغلش");
+  assert(s5.counts["sleep:1"] === 1, "التصفير مسح ذكر تاني");
+});
+
+await scenario("شرائح الهدف بتحدد سقف العدّاد والعدّاد بيقف عنده", async ({ env }) => {
+  const initData = signInit(424243, env.TELEGRAM_TOKEN);
+  // الذكر ده عدده 1، والمستخدم اختار 99 → العدّاد يقف عند 99
+  const r = await apiPost(env, "/api/tasbih", { initData, action: "inc", key: "morning:1", target: 99 });
+  assert(r.targets["morning:1"] === 99, "الهدف ما اتغيّرش: " + JSON.stringify(r.targets));
+  for (let i = 0; i < 5; i++) await apiPost(env, "/api/tasbih", { initData, action: "inc", key: "morning:1" });
+  let st = await apiPost(env, "/api/tasbih", { initData, action: "state" });
+  assert(st.counts["morning:1"] === 6, "العدّاد مش 6: " + JSON.stringify(st.counts));
+  // هدف مش من الشرائح ما يتقبلش
+  const bad = await apiPost(env, "/api/tasbih", { initData, action: "state", key: "morning:1", target: 7 });
+  assert(bad.targets["morning:1"] === 99, "هدف غير مسموح اتقبل: " + JSON.stringify(bad.targets));
+  // التسبيح الحر ليه نفس الشرائح
+  const f = await apiPost(env, "/api/tasbih", { initData, action: "state", key: "free", target: 1000 });
+  assert(f.targets.free === 1000, "هدف التسبيح الحر ما اتغيّرش: " + JSON.stringify(f.targets));
+});
+
+await scenario("العدد المحفوظ اللي عدّى هدفه بيتقصّر للهدف", async ({ env }) => {
+  const initData = signInit(424239, env.TELEGRAM_TOKEN);
+  const store = createStore(env);
+  await putJSON(store, "tb:424239", { counts: { "after_prayer:0:0": 12, "morning:2": 99 }, targets: {} }, 3600);
+  const st = await apiPost(env, "/api/tasbih", { initData, action: "state" });
+  assert(st.counts["after_prayer:0:0"] === 3, "12 ما اتقصّرش لـ3: " + JSON.stringify(st.counts));
+  assert(st.counts["morning:2"] === 3, "99 ما اتقصّرش لـ3: " + JSON.stringify(st.counts));
+});
+
+await scenario("نقاط الأذكار: بتتحسب في السيرفر مرة واحدة للذكر في اليوم", async ({ env }) => {
+  const initData = signInit(424238, env.TELEGRAM_TOKEN);
+  await apiPost(env, "/api/tasbih", { initData, action: "inc", key: "after_prayer:0:0" });
+  await apiPost(env, "/api/tasbih", { initData, action: "inc", key: "after_prayer:0:0" });
+  const last = await apiPost(env, "/api/tasbih", { initData, action: "inc", key: "after_prayer:0:0" });
+  assert(last.counts["after_prayer:0:0"] === 3, "العدّاد مش 3: " + JSON.stringify(last.counts));
+  assert(last.award.awarded === 2, "ما خدش نقطتين: " + JSON.stringify(last.award));
+  assert(last.points === 2, "المجموع مش 2: " + last.points);
+  assert(last.day.left === 18 && last.day.cap === 20, "المتبقي غلط: " + JSON.stringify(last.day));
+  await apiPost(env, "/api/tasbih", { initData, action: "reset", key: "after_prayer:0:0" });
+  await apiPost(env, "/api/tasbih", { initData, action: "inc", key: "after_prayer:0:0" });
+  await apiPost(env, "/api/tasbih", { initData, action: "inc", key: "after_prayer:0:0" });
+  const rep = await apiPost(env, "/api/tasbih", { initData, action: "inc", key: "after_prayer:0:0" });
+  assert(rep.award.awarded === 0 && rep.award.repeat === true, "نقاط اتكررت: " + JSON.stringify(rep.award));
+  assert(rep.points === 2, "المجموع اتغيّر: " + rep.points);
+});
+
+await scenario("الحد اليومي لنقاط الأذكار 20 نقطة", async ({ env }) => {
+  const initData = signInit(424237, env.TELEGRAM_TOKEN);
+  const d = await apiPost(env, "/api/adhkar", { initData });
+  const ones = [];
+  d.chapters.forEach((ch) => ch.cells.forEach((c) => { if (c.count === 1) ones.push(c.key); }));
+  let last = null;
+  for (const k of ones.slice(0, 14)) last = await apiPost(env, "/api/tasbih", { initData, action: "inc", key: k });
+  assert(last.points === 20, "المجموع مش 20: " + last.points);
+  const st = await apiPost(env, "/api/tasbih", { initData, action: "state" });
+  assert(st.day.left === 0 && st.day.cap === 20, "المتبقي غلط: " + JSON.stringify(st.day));
+  await apiPost(env, "/api/tasbih", { initData, action: "inc", key: "after_prayer:0:0" });
+  await apiPost(env, "/api/tasbih", { initData, action: "inc", key: "after_prayer:0:0" });
+  const over = await apiPost(env, "/api/tasbih", { initData, action: "inc", key: "after_prayer:0:0" });
+  assert(over.award.awarded === 0, "نقاط زيادة بعد الحد: " + JSON.stringify(over.award));
+  assert(over.points === 20, "المجموع عدّى الحد: " + over.points);
 });
 
 await scenario("مواقيت الصلاة: بترجع الأوقات والهجري وطريقة الحساب", async ({ env }) => {

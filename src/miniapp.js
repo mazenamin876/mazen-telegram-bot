@@ -24,13 +24,9 @@ export function renderMiniApp() {
   .wrap{max-width:520px;margin:0 auto}
 
   .top{display:flex;gap:8px;margin-bottom:10px}
-  .chip{flex:1;background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);
-    border-radius:16px;padding:10px 8px;text-align:center;line-height:1.25}
-  .chip b{display:block;font-size:18px;font-weight:800}
-  .chip small{color:var(--muted);font-weight:600;font-size:11px}
   .bar{height:8px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden;margin:0 0 14px}
-  .bar>i{display:block;height:100%;width:0;border-radius:99px;
-    background:linear-gradient(90deg,var(--violet),var(--green));transition:width .45s cubic-bezier(.2,.8,.2,1)}
+  .bar>i{display:block;height:100%;width:100%;border-radius:99px;transform:scaleX(0);transform-origin:right center;
+    background:linear-gradient(90deg,var(--violet),var(--green));transition:transform .45s cubic-bezier(.2,.8,.2,1)}
 
   .card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:22px;
     padding:20px;box-shadow:0 18px 40px -20px rgba(0,0,0,.9);animation:in .28s ease both;margin-bottom:14px}
@@ -116,17 +112,30 @@ export function renderMiniApp() {
   .ghost2{width:100%;margin-top:12px;background:transparent;border:1px solid var(--line);color:var(--muted);
     border-radius:14px;padding:13px;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer}
 
+  /* كأس الاحتفال: CSS بس، من غير أي صورة أو ميديا */
+  .celebrate{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:60}
+  .celebrate .wrapc{display:flex;flex-direction:column;align-items:center;gap:10px;
+    animation:pop .55s cubic-bezier(.2,1.7,.45,1) both, fadeup .55s ease 1.15s forwards}
+  .cup{position:relative;width:104px;height:104px;animation:cupin .5s cubic-bezier(.2,1.7,.45,1) both}
+  .cup .bowl{position:absolute;left:50%;top:14px;transform:translateX(-50%);width:62px;height:50px;
+    background:linear-gradient(160deg,#ffd76a,#f0a92a 70%);border-radius:6px 6px 32px 32px;
+    box-shadow:inset 0 -6px 0 rgba(0,0,0,.12),0 6px 18px rgba(240,169,42,.35)}
+  .cup .h{position:absolute;top:20px;width:22px;height:26px;border:5px solid #f0a92a;border-radius:50%}
+  .cup .h.l{left:2px}.cup .h.r{right:2px}
+  .cup .stem{position:absolute;left:50%;top:62px;transform:translateX(-50%);width:12px;height:16px;
+    background:linear-gradient(180deg,#f0a92a,#d99416)}
+  .cup .base{position:absolute;left:50%;top:78px;transform:translateX(-50%);width:50px;height:11px;
+    border-radius:6px;background:linear-gradient(160deg,#ffd76a,#d99416)}
+  .cup .shine{position:absolute;left:34px;top:20px;width:8px;height:22px;border-radius:6px;
+    background:rgba(255,255,255,.55);transform:rotate(12deg)}
+  .cln{background:rgba(10,16,34,.86);border:1px solid rgba(61,220,151,.5);border-radius:14px;
+    padding:9px 14px;font-size:13.5px;font-weight:800;color:#dff7ea;text-align:center}
+  @keyframes pop{0%{transform:translateY(46px) scale(.35);opacity:0}
+    62%{transform:translateY(-6px) scale(1.09);opacity:1}100%{transform:translateY(0) scale(1);opacity:1}}
+  @keyframes cupin{0%{transform:rotate(-12deg) scale(.5)}70%{transform:rotate(5deg) scale(1.06)}100%{transform:rotate(0) scale(1)}}
+  @keyframes fadeup{to{opacity:0;transform:translateY(-28px) scale(.97)}}
+  .allow{font-size:11px;color:var(--muted);margin:0 0 10px;text-align:center}
   .dch{font-size:15px;line-height:1.95;margin:0 0 10px;color:#e6ebff;white-space:pre-line}
-  .dmeta{display:flex;align-items:center;gap:10px;margin-top:6px}
-  .dcount{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;padding:8px 14px;
-    font-family:inherit;color:var(--ink);font-weight:700;font-size:14px;cursor:pointer}
-  .dcount.done{background:rgba(61,220,151,.16);border-color:rgba(61,220,151,.5)}
-  .dt{color:var(--muted);font-size:12px}
-  .chead{display:flex;justify-content:space-between;align-items:center;cursor:pointer}
-  .chead h3{margin:0;font-size:16px}
-  .chead em{color:var(--muted);font-size:12px;font-style:normal}
-  .entry{padding:14px 0;border-bottom:1px solid var(--line)}
-  .entry:last-child{border-bottom:0}
   .muted{color:var(--muted);font-size:13px;text-align:center;padding:18px 0}
   .srow{display:flex;justify-content:space-between;align-items:center;padding:14px 6px;border-bottom:1px solid var(--line);cursor:pointer;text-decoration:none;color:inherit}
   .srow:last-child{border-bottom:0}
@@ -134,10 +143,6 @@ export function renderMiniApp() {
     font-weight:800;color:var(--muted);flex:none;font-size:13px}
   .sname{flex:1;font-weight:700;padding-inline:12px;font-size:16px}
   .sayah{color:var(--muted);font-size:13px;flex:none;display:flex;align-items:center;gap:6px}
-  .dotok{width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block}
-  .soon{text-align:center;padding:26px 8px}
-  .soon b{display:block;font-size:20px;margin-bottom:8px}
-  .soon span{color:var(--muted);font-size:14px;line-height:1.9}
   .spin{width:26px;height:26px;border-radius:50%;border:3px solid rgba(255,255,255,.15);border-top-color:var(--violet);
     margin:30px auto;animation:sp .8s linear infinite}
   @keyframes sp{to{transform:rotate(360deg)}}
@@ -162,7 +167,7 @@ export function renderMiniApp() {
   .pp b{display:block;font-size:13px;margin-top:3px;font-variant-numeric:tabular-nums;font-weight:800}
   .pp.now{background:rgba(61,220,151,.12);border-color:rgba(61,220,151,.4)}
   .pp.now small,.pp.now b{color:var(--ink)}
-  .psrc{color:#7d88b3;font-size:10.5px;text-align:center;margin-top:10px;line-height:1.8}
+  .psrc{color:#7d88b3;font-size:10.5px;text-align:center;margin-top:10px;line-height:1.8;min-height:3.6em}
 
   .stats{display:flex;gap:6px;margin-bottom:10px}
   .stat{flex:1;background:rgba(255,255,255,.035);border:1px solid var(--line);border-radius:14px;
@@ -184,6 +189,11 @@ export function renderMiniApp() {
   .cnum b{font-size:16px;font-weight:800;color:var(--gold)}
   .cnum i{font-style:normal;font-size:12px;color:var(--muted);font-weight:700}
   .cell.done .cnum b{color:var(--green)}
+  .cdone{display:none;margin-top:5px;font-size:10.5px;font-weight:800;color:var(--green)}
+  .cell.done .cdone{display:block}
+  .dial.done{border-color:rgba(61,220,151,.55);box-shadow:0 0 0 10px rgba(61,220,151,.10),inset 0 0 40px rgba(0,0,0,.5)}
+  .dial.done b{color:var(--green)}
+  .doneline{margin:0 0 6px;text-align:center;font-size:13px;font-weight:800;color:var(--green)}
   .cmore{background:none;border:0;padding:4px 0 0;margin:0;color:#8ea0d8;font-family:inherit;font-size:10.5px;
     font-weight:700;cursor:pointer;text-align:right}
 </style>
@@ -208,7 +218,7 @@ export function renderMiniApp() {
         <small>فاضل</small>
       </div>
     </div>
-    <div class="pstrip" id="pstrip"></div>
+    <div class="pstrip" id="pstrip"><div class="pp"><small>الفجر</small><b>—</b></div><div class="pp"><small>الظهر</small><b>—</b></div><div class="pp"><small>العصر</small><b>—</b></div><div class="pp"><small>المغرب</small><b>—</b></div><div class="pp"><small>العشاء</small><b>—</b></div></div>
     <div class="psrc" id="psrc">المواقيت: AlAdhan</div>
   </section>
 
@@ -245,7 +255,46 @@ export function renderMiniApp() {
       initData = new URLSearchParams(location.search).get("tgWebAppData") || "";
     }
   } catch (e) {}
-  try { if (window.Telegram && Telegram.WebApp) { Telegram.WebApp.ready(); Telegram.WebApp.expand(); } } catch (e) {}
+  /* ---------- وحدة تليجرام ----------
+     كل حاجة بتتعلق بتليجرام (بيانات الدخول + الهابتيك + فتح اللينكات + الموقع) هنا بس.
+     لو التطبيق بقى app حقيقي، بنستبدل البلوك ده بواحد بياخد البيانات من مكان تاني. */
+  var TG = (function(){
+    var w = null;
+    try { w = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null; } catch (e) { w = null; }
+    return {
+      initData: initData,
+      ready: function(){ try { if (w) { w.ready(); w.expand(); } } catch (e) {} },
+      haptic: function(kind){
+        try {
+          if (!w || !w.HapticFeedback) return;
+          if (kind === "success") w.HapticFeedback.notificationOccurred("success");
+          else if (kind === "done") w.HapticFeedback.impactOccurred("medium");
+          else w.HapticFeedback.impactOccurred("light");
+        } catch (e) {}
+      },
+      openLink: function(url){
+        try { if (w && w.openLink) { w.openLink(url); return true; } } catch (e) {}
+        return false;
+      },
+      location: function(onLat, onFail){
+        try {
+          var lm = w && w.LocationManager;
+          if (!lm || typeof lm.init !== "function") return false;
+          lm.init(function(){
+            try {
+              if (lm.isLocationAvailable === false) { onFail(); return; }
+              lm.getLocation(function(d){
+                if (d && typeof d.latitude === "number") onLat(d.latitude, d.longitude);
+                else onFail();
+              });
+            } catch (e) { onFail(); }
+          });
+          return true;
+        } catch (e) { return false; }
+      }
+    };
+  })();
+  TG.ready();
 
   var view = document.getElementById("view");
   var elPoints = document.getElementById("points");
@@ -259,19 +308,19 @@ export function renderMiniApp() {
   var state = {
     q: null, answered: false, screen: "welcome",
     round: { level: 0, index: 0, score: 0, correct: 0, startRank: null },
-    tasbih: { counts: {}, targets: {} }, adhkar: null, adhSource: "", adhTab: null, current: null, cellIndex: {},
+    tasbih: { counts: {}, targets: {} }, day: { points: 0, left: 20, cap: 20 }, adhkar: null, adhSource: "", adhTab: null, current: null, cellIndex: {},
     topTimer: null, lastOrder: []
   };
 
   function esc(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
     return {"&":"&amp;","<":"&lt;",">":"&gt;","\\"":"&quot;"}[c]; }); }
-  function buzz(ms){
+  function buzz(ms, kind){
     try { if (navigator.vibrate) navigator.vibrate(ms || 12); } catch(e){}
-    try { if (window.Telegram && Telegram.WebApp && Telegram.WebApp.HapticFeedback) Telegram.WebApp.HapticFeedback.impactOccurred("light"); } catch(e){}
+    TG.haptic(kind || "tap");
   }
   function api(path, body){
     return fetch(path, { method:"POST", headers:{"content-type":"application/json"},
-      body: JSON.stringify(Object.assign({ initData: initData }, body || {})) }).then(function(r){ return r.json(); });
+      body: JSON.stringify(Object.assign({ initData: TG.initData }, body || {})) }).then(function(r){ return r.json(); });
   }
   function paint(d){
     if (d.points != null) elPoints.textContent = d.points;
@@ -279,12 +328,44 @@ export function renderMiniApp() {
     if (d.rank != null) elRankP.textContent = "#" + d.rank;
     if (d.streak != null) elStreak.textContent = d.streak;
   }
+  // احتفال لما الذكر يوصل هدفه: كأس بيطلع في النص، بوب، هابتيك، وبعدها يختفي
+  function celebrate(award, total){
+    var el = document.createElement("div");
+    el.className = "celebrate";
+    var line = award > 0 ? ("+" + award + " نقطة · مجموعك " + total)
+                         : "الحد اليومي خلص — الذكر اتحسب";
+    el.innerHTML = '<div class="wrapc"><div class="cup">' +
+        '<span class="h l"></span><span class="h r"></span>' +
+        '<span class="bowl"></span><span class="shine"></span><span class="stem"></span><span class="base"></span>' +
+      '</div><div class="cln">' + esc(line) + '</div></div>';
+    document.body.appendChild(el);
+    TG.haptic("success");
+    buzz(60, "done");
+    setTimeout(function(){ if (el.parentNode) el.parentNode.removeChild(el); }, 2400);
+  }
+  function paintAllowance(){
+    var a = document.querySelector(".allow");
+    if (!a) return;
+    a.textContent = "نقط الأذكار النهارده: " + state.day.points + " من " + state.day.cap;
+  }
+  function afterCount(d){
+    if (!d || !d.ok) return;
+    state.tasbih = { counts: d.counts || {}, targets: d.targets || {} };
+    if (d.day) state.day = d.day;
+    if (d.points != null) paint({ points: d.points, rankTitle: d.rankTitle });
+    paintAllowance();
+  }
+
   function stopPolling(){ if (state.topTimer) { clearInterval(state.topTimer); state.topTimer = null; } }
+  function startTopPoll(){
+    stopPolling();
+    state.topTimer = setInterval(function(){ refreshTop(true); }, 8000);
+  }
   function setTab(id){
     ["play","adhkar","quran","top"].forEach(function(k){ document.getElementById("tab-"+k).classList.toggle("on", k===id); });
     if (id !== "top") stopPolling();
   }
-  function setProgress(p){ elProg.style.width = Math.max(0, Math.min(100, p)) + "%"; }
+  function setProgress(p){ elProg.style.transform = "scaleX(" + (Math.max(0, Math.min(100, p)) / 100) + ")"; }
 
   /* ---------- ١) الترحيب ---------- */
   function screenWelcome(){
@@ -469,8 +550,7 @@ export function renderMiniApp() {
     view.innerHTML = '<div class="spin"></div>';
     api("/api/top", {}).then(function(d){
       paint(d); drawTop(d, false);
-      stopPolling();
-      state.topTimer = setInterval(function(){ refreshTop(true); }, 8000);
+      startTopPoll();
     }).catch(function(){ view.innerHTML = '<div class="card"><p class="q">مش قادر أجيب المتصدرين.</p></div>'; });
   }
 
@@ -509,7 +589,7 @@ export function renderMiniApp() {
     if (QURAN_MODE === "link") {
       var url = surahUrl(n);
       try {
-        if (window.Telegram && Telegram.WebApp && Telegram.WebApp.openLink) { Telegram.WebApp.openLink(url); return; }
+        if (TG.openLink(url)) return;
       } catch (e) {}
       window.open(url, "_blank", "noopener");
       return;
@@ -538,9 +618,14 @@ export function renderMiniApp() {
   }
 
   function savedCount(key){ return state.tasbih.counts[key] || 0; }
+  // الهدف: أذكار الكتاب هدفها عددها اللي في المصدر ومش بيتغيّر، والتسبيح الحر بس
+  // هو اللي المستخدم بيختار هدفه من الشرائح.
   function targetOf(cell){
-    var t = state.tasbih.targets[cell.key];
-    return t || cell.count || 33;
+    if (cell.key === "free") {
+      var t = Number(state.tasbih.targets.free);
+      return t || cell.count || 33;
+    }
+    return cell.count || 1;
   }
 
   function cellHtml(c){
@@ -549,6 +634,7 @@ export function renderMiniApp() {
     return '<div class="cell' + (n >= t ? " done" : "") + '" data-k="' + esc(c.key) + '">' +
              '<span class="clabel">' + esc(c.label) + '</span>' +
              '<span class="cnum"><b>' + n + '</b><i>/' + t + '</i></span>' +
+             '<span class="cdone">تم ✓</span>' +
              '<button class="cmore" type="button" data-open="' + esc(c.key) + '">النص</button>' +
            '</div>';
   }
@@ -571,7 +657,7 @@ export function renderMiniApp() {
         state.adhSource = d.source || "";
         return api("/api/tasbih", { action: "state" });
       }).then(function(t){
-        if (t && t.ok) state.tasbih = { counts: t.counts || {}, targets: t.targets || {} };
+        if (t && t.ok) { state.tasbih = { counts: t.counts || {}, targets: t.targets || {} }; if (t.day) state.day = t.day; }
         renderAdhkar();
       }).catch(function(){ state.adhkar = []; renderAdhkar(); });
       return;
@@ -595,7 +681,8 @@ export function renderMiniApp() {
 
     html += '<div class="card">' +
               '<div class="qtag">' + esc(current ? current.title : "الأذكار") + '</div>' +
-              '<p class="sub" style="margin:0 0 12px;font-size:12.5px;color:#b9c2e0">دوس على الخانة تعدّ، و«النص» يفتحلك الذكر كامل.</p>' +
+              '<p class="sub" style="margin:0 0 8px;font-size:12.5px;color:#b9c2e0">دوس على الخانة تعدّ، و«النص» يفتحلك الذكر كامل.</p>' +
+              '<div class="allow">نقط الأذكار النهارده: ' + state.day.points + ' من ' + state.day.cap + '</div>' +
               '<div class="grid">' + cells.map(cellHtml).join("") + '</div>' +
             '</div>';
     html += '<div class="muted">المصدر: ' + esc(state.adhSource || "حصن المسلم") + ' — نص بس، مفيش صوت.</div>';
@@ -614,21 +701,28 @@ export function renderMiniApp() {
           return;
         }
         var before = savedCount(key);
-        state.tasbih.counts[key] = before + 1;
+        var tgt = targetOf(state.cellIndex[key] || { key: key });
+        if (before >= tgt) { buzz(30); return; }
+        state.tasbih.counts[key] = Math.min(tgt, before + 1);
         buzz((before + 1) % 10 === 0 ? 40 : 12);
         paintCell(cell, key);
         api("/api/tasbih", { action: "inc", key: key }).then(function(d){
-          if (d && d.ok) state.tasbih = { counts: d.counts || {}, targets: d.targets || {} };
+          afterCount(d);
+          if (d && d.ok && d.award && d.award.awarded > 0) celebrate(d.award.awarded, d.points);
+          else if (d && d.ok && d.award && d.award.repeat === false && d.award.awarded === 0) celebrate(0, d.points);
+          paintCell(cell, key);
         }).catch(function(){});
       });
     });
   }
 
+  // شرائح الهدف: 33 / 99 / 100 / 1000، ومعاهم عدد الذكر نفسه لو مش منهم.
   function targetChoices(cell){
-    var base = [cell.count || 33, 33, 99, 100];
     var out = [];
-    base.forEach(function(n){ if (out.indexOf(n) < 0) out.push(n); });
-    return out.slice(0, 4);
+    var own = cell && cell.count ? Number(cell.count) : 0;
+    if (own) out.push(own);
+    [33, 99, 100, 1000].forEach(function(n){ if (out.indexOf(n) < 0) out.push(n); });
+    return out;
   }
 
   function renderDhikr(cur){
@@ -640,10 +734,11 @@ export function renderMiniApp() {
         '<button class="btn ghost" id="back" type="button" style="margin:0 0 12px">→ رجوع للأذكار</button>' +
         '<div class="qtag">' + esc(cur.chapter || "الأذكار") + '</div>' +
         '<p class="dch" style="font-size:16px;line-height:2">' + esc(e.text) + '</p>' +
-        '<div class="dial" id="dial"><div><b id="tcount">' + count + '</b><span>من ' + target + '</span></div></div>' +
-        '<div class="chips">' + targetChoices(e).map(function(n){
+        '<div class="dial' + (count >= target ? " done" : "") + '" id="dial"><div><b id="tcount">' + count + '</b><span>من ' + target + '</span></div></div>' +
+        (count >= target ? '<p class="doneline">خلصت الذكر ✓ — «تصفير العدّاد» لو عايز تعيد</p>' : "") +
+        ('<div class="chips">' + targetChoices(e).map(function(n){
           return '<button class="tchip' + (n===target?" on":"") + '" type="button" data-target="' + n + '">' + n + '</button>';
-        }).join("") + '</div>' +
+        }).join("") + '</div>') +
         '<button class="ghost2" id="reset" type="button">تصفير العدّاد</button>' +
         (e.ref ? '<details class="refbox"><summary>التخريج من الكتاب</summary><p>' + esc(e.ref) + '</p></details>' : "") +
         '<p class="muted" style="padding-top:8px">العدّاد محفوظ لصاحب البوت، وكل خانة ليها عدّادها.</p>' +
@@ -651,11 +746,15 @@ export function renderMiniApp() {
     document.getElementById("back").addEventListener("click", function(){ state.current = null; renderAdhkar(); });
     document.getElementById("dial").addEventListener("click", function(){
       var before = savedCount(e.key);
-      state.tasbih.counts[e.key] = before + 1;
+      if (before >= target) { buzz(30); return; }
+      state.tasbih.counts[e.key] = Math.min(target, before + 1);
       buzz((before + 1) % 10 === 0 ? 40 : 12);
       document.getElementById("tcount").textContent = state.tasbih.counts[e.key];
+      if (before + 1 >= target) { renderDhikr(cur); }
       api("/api/tasbih", { action: "inc", key: e.key }).then(function(d){
-        if (d.ok) state.tasbih = { counts: d.counts || {}, targets: d.targets || {} };
+        afterCount(d);
+        if (d && d.ok && d.award && d.award.awarded > 0) celebrate(d.award.awarded, d.points);
+        else if (d && d.ok && d.award && d.award.repeat === false && d.award.awarded === 0) celebrate(0, d.points);
       }).catch(function(){});
     });
     Array.prototype.forEach.call(view.querySelectorAll(".tchip"), function(b){
@@ -686,6 +785,34 @@ export function renderMiniApp() {
     { k: "isha", n: "العشاء" }
   ];
   var pray = { times: null, timer: null, lastNext: null };
+
+  // مواقيت اليوم محفوظة في الجهاز، فبتظهر فوراً عند الفتح وقبل أي طلب شبكة
+  var PRAY_CACHE = "pray:v1";
+  function cairoToday(){
+    try { return new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }); } catch (e) { return ""; }
+  }
+  function readPrayCache(){
+    try {
+      var j = JSON.parse(localStorage.getItem(PRAY_CACHE) || "null");
+      if (j && j.day === cairoToday() && j.data && j.data.times) return j.data;
+    } catch (e) {}
+    return null;
+  }
+  function writePrayCache(d){
+    try { localStorage.setItem(PRAY_CACHE, JSON.stringify({ day: cairoToday(), data: d })); } catch (e) {}
+  }
+  function applyPrayer(d){
+    pray.times = d.times;
+    var city = document.getElementById("pcity");
+    if (city) city.textContent = d.city || "القاهرة";
+    var hij = document.getElementById("phijri");
+    if (hij) hij.textContent = d.hijri || "";
+    var src = document.getElementById("psrc");
+    if (src) src.textContent = "المواقيت: " + d.source + " · طريقة الحساب: " + d.methodName;
+    pray.lastNext = null;   // بيانات جديدة → نعيد رسم شريط الصلوات
+    tick();
+    if (!pray.timer) pray.timer = setInterval(tick, 1000);
+  }
 
   function two(n){ return (n < 10 ? "0" : "") + n; }
   function minsOf(hhmm){ var p = String(hhmm || "").split(":"); return Number(p[0]) * 60 + Number(p[1]); }
@@ -743,15 +870,8 @@ export function renderMiniApp() {
           if (s) s.textContent = (d && d.error) || "المواقيت مش متاحة دلوقتي";
           return;
         }
-        pray.times = d.times;
-        var city = document.getElementById("pcity");
-        if (city) city.textContent = d.city || "القاهرة";
-        var hij = document.getElementById("phijri");
-        if (hij) hij.textContent = d.hijri || "";
-        var src = document.getElementById("psrc");
-        if (src) src.textContent = "المواقيت: " + d.source + " · طريقة الحساب: " + d.methodName;
-        tick();
-        if (!pray.timer) pray.timer = setInterval(tick, 1000);
+        applyPrayer(d);
+        writePrayCache(d);
       }).catch(function(){
         var s = document.getElementById("psrc");
         if (s) s.textContent = "المواقيت مش متاحة دلوقتي";
@@ -774,23 +894,11 @@ export function renderMiniApp() {
       cairo();
     }
     // الأول: إذن الموقع بتاع تليجرام نفسه، وبعده إذن المتصفح، وبعدهم القاهرة.
-    try {
-      var tg = window.Telegram && window.Telegram.WebApp;
-      var lm = tg && tg.LocationManager;
-      if (lm && typeof lm.init === "function") {
-        lm.init(function(){
-          try {
-            if (lm.isLocationAvailable === false) { byBrowser(); return; }
-            lm.getLocation(function(d){
-              if (d && typeof d.latitude === "number") { if (!settled) { settled = true; go(d.latitude, d.longitude); } }
-              else byBrowser();
-            });
-          } catch (e) { byBrowser(); }
-        });
-        setTimeout(function(){ if (!settled) byBrowser(); }, 8000);
-        return;
-      }
-    } catch (e) {}
+    var tookOver = TG.location(
+      function(lat, lon){ if (!settled) { settled = true; go(lat, lon); } },
+      function(){ byBrowser(); }
+    );
+    if (tookOver) { setTimeout(function(){ if (!settled) byBrowser(); }, 8000); return; }
     byBrowser();
   }
 
@@ -801,8 +909,18 @@ export function renderMiniApp() {
   });
   document.getElementById("tab-quran").addEventListener("click", loadQuran);
   document.getElementById("tab-top").addEventListener("click", loadTop);
-  document.addEventListener("visibilitychange", function(){ if (document.hidden) stopPolling(); });
+  document.addEventListener("visibilitychange", function(){
+    if (document.hidden) {
+      stopPolling();
+      if (pray.timer) { clearInterval(pray.timer); pray.timer = null; }
+      return;
+    }
+    if (state.screen === "top") { refreshTop(false); startTopPoll(); }
+    if (pray.times && !pray.timer) { tick(); pray.timer = setInterval(tick, 1000); }
+  });
 
+  var cachedPray = readPrayCache();
+  if (cachedPray) applyPrayer(cachedPray);
   loadPrayer();
   api("/api/tasbih", { action: "state" }).then(function(d){ if (d.ok) state.tasbih = { counts: d.counts || {}, targets: d.targets || {} }; }).catch(function(){});
   api("/api/top", {}).then(paint).catch(function(){});

@@ -66,6 +66,22 @@ export async function addPoints(store, week, uid, name, correct, points) {
   return row;
 }
 
+// نقاط زيادة (زي نقاط الأذكار) من غير ما تلمس عدّاد إجابات المسابقة
+export async function addBonusPoints(store, week, uid, name, points, today) {
+  const row = await getWeekly(store, week, uid);
+  if (name) row.name = name;
+  row.points += Math.max(0, Number(points) || 0);
+  if (today && row.lastDay !== today) {
+    const y = new Date(today + "T00:00:00Z");
+    y.setUTCDate(y.getUTCDate() - 1);
+    const yesterday = y.toISOString().slice(0, 10);
+    row.streak = row.lastDay === yesterday ? (row.streak || 0) + 1 : 1;
+    row.lastDay = today;
+  }
+  await putJSON(store, `lb:${week}:${uid}`, row, WEEK_TTL);
+  return row;
+}
+
 export async function leaderboard(store, week, limit = 10) {
   const prefix = `lb:${week}:`;
   const keys = await store.list(prefix, 200);

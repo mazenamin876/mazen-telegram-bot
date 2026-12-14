@@ -3,7 +3,7 @@
 
 import { getJSON, putJSON, getNum } from "./store.js";
 import { cairoDate } from "./time.js";
-import { dailyQuestion, byId, pointsFor, visibleBank, getWeekly, leaderboard, rankOf } from "./features/quiz.js";
+import { dailyQuestion, byId, pointsFor, visibleBank, getWeekly, leaderboard, rankOf, addBonusPoints } from "./features/quiz.js";
 import { ADHKAR } from "./data/adhkar.js";
 import { ADHKAR_ORDER } from "./features/adhkar.js";
 import { splitEntry, countOf, partKey } from "./features/adhkar-parts.js";
@@ -270,6 +270,57 @@ async function fetchPrayerTimes(env, cfg, lat, lon, date) {
   };
 }
 
+// هدف العدّاد: المستخدم يختار 33 أو 99 أو 100 أو 1000 (أو عدد الذكر نفسه من
+// المصدر)، والعدّاد بيقف عند الهدف اللي اتختار ومش بيعدّيه أبداً.
+const FREE_TARGETS = [33, 99, 100, 1000];
+let ADHKAR_TARGETS = null;
+function adhkarTargets() {
+  if (!ADHKAR_TARGETS) {
+    ADHKAR_TARGETS = {};
+    adhkarPayload().chapters.forEach((ch) => {
+      ch.cells.forEach((c) => { ADHKAR_TARGETS[c.key] = c.count; });
+    });
+  }
+  return ADHKAR_TARGETS;
+}
+function allowedTargets(k) {
+  const own = adhkarTargets()[k] || 0;
+  const out = FREE_TARGETS.slice();
+  if (own && out.indexOf(own) < 0) out.push(own);
+  return own ? out : FREE_TARGETS;
+}
+function tasbihTarget(k, st) {
+  const own = adhkarTargets()[k] || 0;
+  const chosen = Number(st.targets[k]);
+  if (chosen && allowedTargets(k).indexOf(chosen) >= 0) return chosen;
+  return own || (k === "free" ? 33 : 0);
+}
+
+// نقاط الأذكار: الذكر اللي بيوصل هدفه بياخد نقاط، بس مرة واحدة في اليوم لكل ذكر،
+// وبحد أقصى يومي عشان الشبكة ما تتلعبش بالدوس السريع.
+const ADHKAR_POINTS = 2;
+const ADHKAR_DAILY_CAP = 20;
+function adhkarDayKey(today, uid) {
+  return `ad:${today.date}:${uid}`;
+}
+async function adhkarDay(store, today, uid) {
+  const st = (await getJSON(store, adhkarDayKey(today, uid), null)) || { cells: {}, points: 0 };
+  const points = Number(st.points || 0);
+  return { cells: st.cells || {}, points, left: Math.max(0, ADHKAR_DAILY_CAP - points), cap: ADHKAR_DAILY_CAP };
+}
+async function awardAdhkar(store, today, uid, name, key) {
+  const st = await adhkarDay(store, today, uid);
+  if (st.cells[key] !== undefined) {
+    return { awarded: 0, points: st.points, left: st.left, cap: st.cap, repeat: true };
+  }
+  const gain = Math.min(ADHKAR_POINTS, st.left);
+  st.cells[key] = gain;
+  st.points += gain;
+  await putJSON(store, adhkarDayKey(today, uid), { cells: st.cells, points: st.points }, DAY_TTL);
+  if (gain > 0) await addBonusPoints(store, today.week, uid, name, gain, today.date);
+  return { awarded: gain, points: st.points, left: Math.max(0, st.cap - st.points), cap: st.cap, repeat: false };
+}
+
 export async function handleMiniApi(env, cfg, store, path, body) {
   const tgUser = await verifyInitData(body.initData, env.TELEGRAM_TOKEN);
   if (!tgUser.ok) return { ok: false, error: tgUser.error };
@@ -366,12 +417,36 @@ export async function handleMiniApi(env, cfg, store, path, body) {
     st.targets = st.targets || {};
     const action = String(body.action || "state");
     const k = String(body.key || "free").slice(0, 40);
-    if (action === "inc") st.counts[k] = Math.max(0, Number(st.counts[k] || 0) + 1);
-    else if (action === "reset") st.counts[k] = 0;
     const t = Number(body.target);
-    if (t && [33, 99, 100, 1000].includes(t)) st.targets[k] = t;
+    if (t && allowedTargets(k).indexOf(t) >= 0) st.targets[k] = t;
+    const target = tasbihTarget(k, st);
+    let award = { awarded: 0 };
+    if (action === "inc") {
+      const cur = Math.max(0, Number(st.counts[k] || 0));
+      st.counts[k] = target ? Math.min(target, cur + 1) : cur;
+      // النقاط بتتحسب هنا في السيرفر لما العدّاد يوصل هدفه — مش بطلب من العميل
+      if (target && st.counts[k] >= target) award = await awardAdhkar(store, today, uid, name, k);
+    } else if (action === "reset") {
+      st.counts[k] = 0;
+    }
+    // أي عدد محفوظ قبل كده وعدّى هدفه بيتقصّر للهدف بدل ما يتعرض زي ما هو
+    Object.keys(st.counts).forEach((kk) => {
+      const tt = tasbihTarget(kk, st);
+      if (tt && Number(st.counts[kk]) > tt) st.counts[kk] = tt;
+    });
     if (action !== "state") await putJSON(store, key, st, 60 * 60 * 24 * 365);
-    return { ok: true, counts: st.counts, targets: st.targets };
+    const day = await adhkarDay(store, today, uid);
+    const fresh = award.awarded > 0 ? await getWeekly(store, today.week, uid) : row;
+    return {
+      ok: true,
+      counts: st.counts,
+      targets: st.targets,
+      award,
+      day: { points: day.points, left: day.left, cap: day.cap },
+      points: fresh.points,
+      rankTitle: rankTitle(fresh.points),
+      nextRank: nextRank(fresh.points),
+    };
   }
 
   if (path === "/api/prayer") {
