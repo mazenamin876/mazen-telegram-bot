@@ -8,6 +8,7 @@ import { resetMemoryStore, createStore, putJSON } from "../src/store.js";
 import { QUIZ } from "../src/data/quiz.js";
 import { DUAS } from "../src/data/duas.js";
 import { countOf } from "../src/features/adhkar-parts.js";
+import { runPrayerCron, registerUser } from "../src/features/cron.js";
 import { buildPrompt } from "../src/features/model.js";
 
 // ---------------- شبكة وهمية ----------------
@@ -494,6 +495,91 @@ await scenario("الحد اليومي لنقاط الأذكار 20 نقطة", as
   const over = await apiPost(env, "/api/tasbih", { initData, action: "inc", key: "after_prayer:0:0" });
   assert(over.award.awarded === 0, "نقاط زيادة بعد الحد: " + JSON.stringify(over.award));
   assert(over.points === 20, "المجموع عدّى الحد: " + over.points);
+});
+
+await scenario("مهام اليوم: خمس مهام صلاة + ورد الختمة", async ({ env }) => {
+  const initData = signInit(424235, env.TELEGRAM_TOKEN);
+  const d = await apiPost(env, "/api/tasks", { initData });
+  assert(d.ok === true && Array.isArray(d.tasks), "مفيش مهام: " + JSON.stringify(d).slice(0, 120));
+  assert(d.tasks.length === 5, "عدد المهام مش 5: " + d.tasks.length);
+  assert(d.tasks.every((t) => t.total > 0), "فيه مهمة من غير أجزاء");
+  assert(d.khatma && d.khatma.active === false, "الختمة بدأت لوحدها");
+});
+
+await scenario("مهمة أذكار الصلاة: النقاط للمجموعة لما كل الأجزاء تخلص", async ({ env }) => {
+  const initData = signInit(424234, env.TELEGRAM_TOKEN);
+  const store = createStore(env);
+  const first = await apiPost(env, "/api/tasks", { initData });
+  await putJSON(store, "u:424234", {
+    day: first.day,
+    times: { fajr: "00:01", dhuhr: "00:02", asr: "00:03", maghrib: "00:04", isha: "00:05" },
+  }, 3600);
+  const t0 = await apiPost(env, "/api/tasks", { initData });
+  assert(t0.tasks.every((t) => t.state === "open"), "الحالة مش open: " + JSON.stringify(t0.tasks.map((t) => t.state)));
+  const adh = await apiPost(env, "/api/adhkar", { initData });
+  const ap = adh.chapters.find((x) => x.id === "after_prayer");
+  let last = null;
+  for (const cell of ap.cells) {
+    for (let i = 0; i < cell.count; i++) {
+      last = await apiPost(env, "/api/tasbih", { initData, action: "inc", key: "ap:fajr:" + cell.key });
+    }
+  }
+  assert(last.award.awarded === 5, "نقاط المجموعة مش 5: " + JSON.stringify(last.award));
+  assert(last.award.set === "fajr", "المجموعة مش فجر: " + JSON.stringify(last.award));
+  const t1 = await apiPost(env, "/api/tasks", { initData });
+  const fajr = t1.tasks.find((t) => t.id === "fajr");
+  assert(fajr.state === "done" && fajr.done === fajr.total, "المهمة مش done: " + JSON.stringify(fajr));
+  const again = await apiPost(env, "/api/tasbih", { initData, action: "inc", key: "ap:fajr:" + ap.cells[0].key });
+  assert(again.award.awarded === 0, "نقاط اتكررت للمجموعة: " + JSON.stringify(again.award));
+});
+
+await scenario("الختمة: خطة 30 يوم، الورد، والنقاط، والتأخير بيرحّل", async ({ env }) => {
+  const initData = signInit(424233, env.TELEGRAM_TOKEN);
+  const s = await apiPost(env, "/api/khatma", { initData, action: "start", days: 30 });
+  assert(s.ok && s.khatma.active, "الختمة ما بدأتش");
+  assert(s.khatma.perDay === 21, "الصفحات في اليوم مش 21: " + s.khatma.perDay);
+  assert(s.khatma.from === 1 && s.khatma.to === 21, "الورد مش 1-21: " + JSON.stringify(s.khatma));
+  assert(s.khatma.juzFrom === 1 && s.khatma.juzTo === 2, "الأجزاء غلط: " + JSON.stringify(s.khatma));
+  const done = await apiPost(env, "/api/khatma", { initData, action: "done" });
+  assert(done.khatma.readPages === 21 && done.khatma.doneToday === true, "الورد ما اتسجلش: " + JSON.stringify(done.khatma));
+  assert(done.award.awarded === 3, "نقاط الختمة مش 3: " + JSON.stringify(done.award));
+  const again = await apiPost(env, "/api/khatma", { initData, action: "done" });
+  assert(again.award.awarded === 0, "نقاط الختمة اتكررت");
+  const store = createStore(env);
+  const d = new Date(Date.now() - 3 * 86400000);
+  const startDate = d.toISOString().slice(0, 10);
+  await putJSON(store, "kh:424233", { startDate, days: 30, readPages: 21, lastDone: "" }, 3600);
+  const late = await apiPost(env, "/api/khatma", { initData });
+  assert(late.khatma.behind === 42, "المتأخر مش 42: " + late.khatma.behind);
+  assert(late.khatma.pagesToday === 63, "ورد النهارده مش 63: " + late.khatma.pagesToday);
+  assert(late.khatma.from === 22 && late.khatma.to === 84, "النطاق غلط: " + late.khatma.from + "-" + late.khatma.to);
+});
+
+await scenario("ورقة الفتح: بتتغيّر كل فتحة وبتتقفل من الإعدادات", async ({ env }) => {
+  const initData = signInit(424232, env.TELEGRAM_TOKEN);
+  const a = await apiPost(env, "/api/open", { initData });
+  const b = await apiPost(env, "/api/open", { initData });
+  assert(a.ok && a.enabled && a.item && a.item.text, "مفيش ورقة: " + JSON.stringify(a).slice(0, 120));
+  assert(a.item.text !== b.item.text, "الورقة ما اتغيرتش");
+  const off = await apiPost(env, "/api/settings", { initData, action: "set", openCard: false });
+  assert(off.settings.openCard === false, "الإعداد ما اتسجلش");
+  const c2 = await apiPost(env, "/api/open", { initData });
+  assert(c2.enabled === false, "الورقة لسه بتظهر بعد القفل");
+  const back = await apiPost(env, "/api/settings", { initData, action: "set", openCard: true });
+  assert(back.settings.openCard === true, "ما رجعتش تفتح");
+});
+
+await scenario("الكرون: بيبعت رسالة وقت الصلاة مرة واحدة", async ({ env }) => {
+  const store = createStore(env);
+  const nowHM = new Date().toLocaleTimeString("en-GB", { timeZone: "Africa/Cairo", hour12: false }).slice(0, 5);
+  const day = (await apiPost(env, "/api/tasks", { initData: signInit(424231, env.TELEGRAM_TOKEN) })).day;
+  await registerUser(store, "424231", { name: "مازن" });
+  await putJSON(store, "u:424231", { day, times: { fajr: nowHM, dhuhr: "23:58", asr: "23:59", maghrib: "23:57", isha: "23:56" } }, 3600);
+  const r1 = await runPrayerCron(env, store, new Date());
+  assert(r1.sent === 1, "ما بعتش رسالة: " + JSON.stringify(r1));
+  assert(calls.some((x) => x.method === "sendMessage" && /حان وقت الفجر/.test((x.body && x.body.text) || "")), "نص الرسالة غلط");
+  const r2 = await runPrayerCron(env, store, new Date());
+  assert(r2.sent === 0, "بعتنى تاني لنفس الصلاة: " + JSON.stringify(r2));
 });
 
 await scenario("الأدعية: أبواب من حصن المسلم ونصوصها زي المصدر بالحرف", async ({ env }) => {

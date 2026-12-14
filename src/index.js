@@ -11,6 +11,7 @@ import { runModelFeature } from "./features/model.js";
 import { chat } from "./providers/index.js";
 import { renderMiniApp } from "./miniapp.js";
 import { handleMiniApi } from "./mini-api.js";
+import { runPrayerCron, registerUser } from "./features/cron.js";
 import {
   dailyQuestion,
   byId,
@@ -448,11 +449,33 @@ export default {
     }
 
     try {
+      const chatId = update && update.message && update.message.chat ? update.message.chat.id
+        : update && update.callback_query && update.callback_query.message ? update.callback_query.message.chat.id
+        : update && update.callback_query && update.callback_query.from ? update.callback_query.from.id
+        : null;
+      if (chatId) {
+        const store = createStore(env);
+        await registerUser(store, chatId, {
+          name: (update.message && update.message.from && update.message.from.first_name) ||
+                (update.callback_query && update.callback_query.from && update.callback_query.from.first_name) || "",
+        });
+      }
       await handleUpdate(env, cfg, update);
     } catch (err) {
       // بنرد 200 دايمًا عشان تليجرام ما يعيدش نفس التحديث فيلف ويدور
       console.error("update failed", err);
     }
     return new Response("ok");
+  },
+
+  // كرون المواقيت: كل 5 دقايق بيدور على مستخدم وقته جاء ويبعتله رسالة
+  async scheduled(event, env) {
+    const store = createStore(env);
+    try {
+      const res = await runPrayerCron(env, store, new Date());
+      console.log("prayer cron", JSON.stringify(res));
+    } catch (err) {
+      console.error("cron failed", err);
+    }
   },
 };

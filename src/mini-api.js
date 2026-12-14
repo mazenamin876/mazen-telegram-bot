@@ -8,6 +8,8 @@ import { ADHKAR } from "./data/adhkar.js";
 import { DUAS } from "./data/duas.js";
 import { ADHKAR_ORDER } from "./features/adhkar.js";
 import { splitEntry, countOf, partKey } from "./features/adhkar-parts.js";
+import { PRAYERS, prayerKey, isPrayerKey, prayerSetKey, khatmaToday, pagesPerDayFor, QURAN_PAGES, KHATMA_POINTS, PRAYER_SET_POINTS } from "./features/tasks.js";
+import { registerUser } from "./features/cron.js";
 
 const DAY_TTL = 60 * 60 * 48;
 
@@ -317,6 +319,7 @@ function duaTargets() {
   return DUA_TARGETS;
 }
 function sourceTarget(k) {
+  if (isPrayerKey(k)) return prayerPartTarget(k);
   return adhkarTargets()[k] || duaTargets()[k] || 0;
 }
 function isDuaKey(k) {
@@ -324,6 +327,7 @@ function isDuaKey(k) {
 }
 function allowedTargets(k) {
   const own = sourceTarget(k);
+  if (isPrayerKey(k)) return [own];
   if (isDuaKey(k)) return [own];
   const out = FREE_TARGETS.slice();
   if (own && out.indexOf(own) < 0) out.push(own);
@@ -348,17 +352,104 @@ async function adhkarDay(store, today, uid) {
   const points = Number(st.points || 0);
   return { cells: st.cells || {}, points, left: Math.max(0, ADHKAR_DAILY_CAP - points), cap: ADHKAR_DAILY_CAP };
 }
-async function awardAdhkar(store, today, uid, name, key) {
+async function awardOnce(store, today, uid, name, key, points) {
   const st = await adhkarDay(store, today, uid);
   if (st.cells[key] !== undefined) {
     return { awarded: 0, points: st.points, left: st.left, cap: st.cap, repeat: true };
   }
-  const gain = Math.min(ADHKAR_POINTS, st.left);
+  const gain = Math.min(Math.max(0, Number(points) || 0), st.left);
   st.cells[key] = gain;
   st.points += gain;
   await putJSON(store, adhkarDayKey(today, uid), { cells: st.cells, points: st.points }, DAY_TTL);
   if (gain > 0) await addBonusPoints(store, today.week, uid, name, gain, today.date);
   return { awarded: gain, points: st.points, left: Math.max(0, st.cap - st.points), cap: st.cap, repeat: false };
+}
+
+function minsOf(hhmm) {
+  const p = String(hhmm || "").split(":");
+  const h = Number(p[0]);
+  const m = Number(p[1]);
+  return isFinite(h) && isFinite(m) ? h * 60 + m : -1;
+}
+function cairoNowMinutes() {
+  try {
+    const s = new Date().toLocaleTimeString("en-GB", { timeZone: "Africa/Cairo", hour12: false });
+    return minsOf(s.slice(0, 5));
+  } catch (e) {
+    return -1;
+  }
+}
+
+// ورقة الفتح: نصوص قصيرة من حصن المسلم بس (أذكار وأدعية)، من غير أي مصدر تاني
+let OPEN_POOL = null;
+function openCardPool() {
+  if (OPEN_POOL) return OPEN_POOL;
+  const out = [];
+  const push = (text, note, kind, from) => {
+    const t = String(text || "").trim();
+    if (t.length < 18 || t.length > 130) return;
+    if (/[{}]/.test(t)) return;            // الآيات الطويلة مش مناسبة لورقة قصيرة
+    out.push({ text: t, note: String(note || ""), kind, from });
+  };
+  ADHKAR_ORDER.forEach((id) => {
+    const ch = ADHKAR.chapters[id];
+    if (!ch) return;
+    ch.entries.forEach((e) => push(e.text, e.note, "ذكر", ch.title));
+  });
+  DUAS.chapters.forEach((ch) => {
+    ch.entries.forEach((e) => push(e.text, e.note, "دعاء", ch.title));
+  });
+  const seen = new Set();
+  OPEN_POOL = out.filter((x) => {
+    if (seen.has(x.text)) return false;
+    seen.add(x.text);
+    return true;
+  });
+  return OPEN_POOL;
+}
+
+// خانات أذكار بعد الصلاة (أجزاء المهمة) — هدف كل جزء ثابت من المصدر
+let AP_CELLS = null;
+function afterPrayerCells() {
+  if (!AP_CELLS) {
+    const ch = adhkarPayload().chapters.find((x) => x.id === "after_prayer");
+    AP_CELLS = (ch ? ch.cells : []).map((x) => ({ key: x.key, count: x.count }));
+  }
+  return AP_CELLS;
+}
+function prayerPartTarget(k) {
+  const parts = String(k).split(":");
+  if (parts.length < 3 || parts[0] !== "ap") return 0;
+  const cellKey = parts.slice(2).join(":");
+  const cell = afterPrayerCells().find((x) => x.key === cellKey);
+  return cell ? cell.count : 0;
+}
+function prayerOf(k) {
+  const parts = String(k).split(":");
+  return parts[0] === "ap" ? parts[1] : "";
+}
+function prayerSetDone(counts, prayer) {
+  const cells = afterPrayerCells();
+  if (!cells.length) return false;
+  return cells.every((cell) => Number(counts[prayerKey(prayer, cell.key)] || 0) >= cell.count);
+}
+function prayerSetProgress(counts, prayer) {
+  const cells = afterPrayerCells();
+  let done = 0;
+  cells.forEach((cell) => { if (Number(counts[prayerKey(prayer, cell.key)] || 0) >= cell.count) done += 1; });
+  return { done, total: cells.length };
+}
+
+// ---------- حالة المستخدم (موقعه ومواقيته) ----------
+function userKey(uid) { return `u:${uid}`; }
+async function userState(store, uid) {
+  return (await getJSON(store, userKey(uid), null)) || {};
+}
+async function saveUserState(store, uid, patch) {
+  const cur = await userState(store, uid);
+  const next = Object.assign({}, cur, patch);
+  await putJSON(store, userKey(uid), next, 60 * 60 * 24 * 60);
+  return next;
 }
 
 export async function handleMiniApi(env, cfg, store, path, body) {
@@ -465,7 +556,17 @@ export async function handleMiniApi(env, cfg, store, path, body) {
       const cur = Math.max(0, Number(st.counts[k] || 0));
       st.counts[k] = target ? Math.min(target, cur + 1) : cur;
       // النقاط بتتحسب هنا في السيرفر لما العدّاد يوصل هدفه — مش بطلب من العميل
-      if (target && st.counts[k] >= target) award = await awardAdhkar(store, today, uid, name, k);
+      if (target && st.counts[k] >= target) {
+        if (isPrayerKey(k)) {
+          const prayer = prayerOf(k);
+          if (prayerSetDone(st.counts, prayer)) {
+            award = await awardOnce(store, today, uid, name, prayerSetKey(prayer), PRAYER_SET_POINTS);
+            award.set = prayer;
+          }
+        } else {
+          award = await awardOnce(store, today, uid, name, k, ADHKAR_POINTS);
+        }
+      }
     } else if (action === "reset") {
       st.counts[k] = 0;
     }
@@ -519,6 +620,97 @@ export async function handleMiniApi(env, cfg, store, path, body) {
     };
   }
 
+  // ---------- مهام اليوم: أذكار بعد كل صلاة + ورد الختمة ----------
+  if (path === "/api/tasks") {
+    const us = await userState(store, uid);
+    const tb = (await getJSON(store, `tb:${uid}`, null)) || { counts: {}, targets: {} };
+    const counts = tb.counts || {};
+    let times = (us.day === today.date && us.times) ? us.times : null;
+    if (!times) {
+      const lat = Number(us.lat);
+      const lon = Number(us.lon);
+      const cacheKey = (isFinite(lat) && isFinite(lon))
+        ? `pr:${lat.toFixed(2)},${lon.toFixed(2)},${today.date}`
+        : `pr:${CAIRO.lat.toFixed(2)},${CAIRO.lon.toFixed(2)},${today.date}`;
+      const cached = await getJSON(store, cacheKey, null);
+      if (cached && cached.times) times = cached.times;
+    }
+    const nowMin = cairoNowMinutes();
+    const tasks = PRAYERS.map((pr) => {
+      const at = times ? times[pr.id] || "" : "";
+      const prog = prayerSetProgress(counts, pr.id);
+      const done = prog.total > 0 && prog.done >= prog.total;
+      let state = "upcoming";
+      if (done) state = "done";
+      else if (at && nowMin >= minsOf(at)) state = "open";
+      return { id: pr.id, name: pr.name, at, state, done: prog.done, total: prog.total, points: PRAYER_SET_POINTS };
+    });
+    const khRec = await getJSON(store, `kh:${uid}`, null);
+    return {
+      ok: true,
+      day: today.date,
+      hasTimes: !!times,
+      tasks,
+      khatma: khatmaToday(khRec, today.date),
+      khatmaPoints: KHATMA_POINTS,
+      points: row.points,
+      rankTitle: rankTitle(row.points),
+    };
+  }
+
+  // ---------- ختمة القرآن ----------
+  if (path === "/api/khatma") {
+    const kkey = `kh:${uid}`;
+    const rec = await getJSON(store, kkey, null);
+    const action = String(body.action || "state");
+    if (action === "start") {
+      const plan = pagesPerDayFor(body.days);
+      const fresh = { startDate: today.date, days: plan.days, readPages: 0, lastDone: "" };
+      await putJSON(store, kkey, fresh, 60 * 60 * 24 * 400);
+      return { ok: true, khatma: khatmaToday(fresh, today.date) };
+    }
+    if (action === "reset") {
+      await store.del(kkey);
+      return { ok: true, khatma: { active: false } };
+    }
+    if (action === "done") {
+      if (!rec) return { ok: false, error: "مفيش ختمة شغالة" };
+      const st = khatmaToday(rec, today.date);
+      if (st.doneToday) return { ok: true, khatma: st, award: { awarded: 0, repeat: true }, points: row.points };
+      const next = Object.assign({}, rec, {
+        readPages: Math.min(QURAN_PAGES, Number(rec.readPages || 0) + st.pagesToday),
+        lastDone: today.date,
+      });
+      await putJSON(store, kkey, next, 60 * 60 * 24 * 400);
+      const award = await awardOnce(store, today, uid, name, `khatma:${today.date}`, KHATMA_POINTS);
+      const fresh = award.awarded > 0 ? await getWeekly(store, today.week, uid) : row;
+      return { ok: true, khatma: khatmaToday(next, today.date), award, points: fresh.points };
+    }
+    return { ok: true, khatma: khatmaToday(rec, today.date) };
+  }
+
+  // ---------- الإعدادات ----------
+  if (path === "/api/settings") {
+    const us = await userState(store, uid);
+    let openCard = us.openCard !== false;
+    if (String(body.action || "get") === "set") {
+      openCard = body.openCard !== false;
+      await saveUserState(store, uid, { openCard });
+    }
+    return { ok: true, settings: { openCard } };
+  }
+
+  // ---------- ورقة الفتح: ذكر أو دعاء قصير من المصادر اللي اتأكدنا منها ----------
+  if (path === "/api/open") {
+    const us = await userState(store, uid);
+    if (us.openCard === false) return { ok: true, enabled: false };
+    const n = Number(us.openCount || 0) + 1;
+    await saveUserState(store, uid, { openCount: n });
+    const pool = openCardPool();
+    const item = pool.length ? pool[n % pool.length] : null;
+    return { ok: true, enabled: true, item };
+  }
+
   if (path === "/api/prayer") {
     const lat = Number(body.lat);
     const lon = Number(body.lon);
@@ -539,6 +731,15 @@ export async function handleMiniApi(env, cfg, store, path, body) {
         return { ok: false, error: "المواقيت مش متاحة دلوقتي" };
       }
     }
+    // بنحفظ موقع المستخدم ومواقيته عشان المهام والكرون يستخدموها من غير أي طلب جديد
+    await registerUser(store, uid, { name });
+    await saveUserState(store, uid, {
+      lat: fallback ? null : Number(useLat.toFixed(3)),
+      lon: fallback ? null : Number(useLon.toFixed(3)),
+      day: today.date,
+      times: data.times,
+      city: fallback ? "القاهرة" : "موقعك الحالي",
+    });
     return { ok: true, fallback, city: fallback ? "القاهرة" : "موقعك الحالي", ...data };
   }
 

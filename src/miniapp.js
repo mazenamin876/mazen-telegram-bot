@@ -155,6 +155,32 @@ export function renderMiniApp() {
     border:1px solid var(--line);border-radius:11px;padding:6px 11px;font-size:12.5px;font-weight:800;
     color:var(--gold);font-family:inherit;direction:ltr}
   .dcard.done .dcount2{color:var(--green);border-color:rgba(61,220,151,.45)}
+  /* ---------- مهام اليوم ---------- */
+  .task{display:flex;align-items:center;gap:10px;width:100%;background:rgba(255,255,255,.035);
+    border:1px solid var(--line);border-radius:15px;padding:11px 12px;margin-bottom:7px;color:var(--ink);
+    font-family:inherit;text-align:right;cursor:pointer}
+  .task .tstate{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex:none;
+    font-size:12px;font-weight:800;border:1px solid var(--line);color:var(--muted)}
+  .task.done .tstate{background:rgba(61,220,151,.18);border-color:rgba(61,220,151,.55);color:var(--green)}
+  .task.open .tstate{border-color:rgba(255,199,74,.6);color:var(--gold)}
+  .task .tmain{flex:1;min-width:0}
+  .task .tt{display:block;font-size:13.5px;font-weight:800}
+  .task .ts{display:block;font-size:10.5px;color:var(--muted);margin-top:2px}
+  .task .tprog{font-size:11px;font-weight:800;color:var(--gold);direction:ltr}
+  .task.done .tprog{color:var(--green)}
+  .kbar{height:7px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin:9px 0}
+  .kbar>i{display:block;height:100%;width:100%;transform-origin:right center;border-radius:99px;
+    background:linear-gradient(90deg,var(--violet),var(--green))}
+  .kmeta{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:10px}
+  /* ---------- ورقة الفتح ---------- */
+  .sheet{position:fixed;inset:0;z-index:70;background:rgba(6,9,18,.92);display:grid;place-items:center;padding:22px}
+  .sheet .in{width:100%;max-width:420px;background:linear-gradient(180deg,#1c2450,#141a35);border:1px solid var(--line);
+    border-radius:22px;padding:20px;animation:pop .4s cubic-bezier(.2,1.6,.45,1) both}
+  .sheet .kind{font-size:10.5px;font-weight:800;color:var(--gold);margin-bottom:10px}
+  .sheet .txt{font-size:16px;line-height:2;color:#e9eeff;margin:0 0 12px;white-space:pre-line}
+  .sheet .src{font-size:10.5px;color:var(--muted);line-height:1.8;margin:0 0 14px}
+  .gear{position:fixed;top:8px;left:10px;z-index:40;background:rgba(255,255,255,.06);border:1px solid var(--line);
+    color:var(--muted);width:30px;height:30px;border-radius:50%;font-size:14px;cursor:pointer;font-family:inherit}
   .dch{font-size:15px;line-height:1.95;margin:0 0 10px;color:#e6ebff;white-space:pre-line}
   .muted{color:var(--muted);font-size:13px;text-align:center;padding:18px 0}
   .srow{display:flex;justify-content:space-between;align-items:center;padding:14px 6px;border-bottom:1px solid var(--line);cursor:pointer;text-decoration:none;color:inherit}
@@ -213,6 +239,7 @@ export function renderMiniApp() {
 </style>
 </head>
 <body>
+<button class="gear" id="gear" type="button" aria-label="الإعدادات">\u2699</button>
 <div class="wrap">
   <section class="pbar">
     <span class="pbnext"><span id="pnext">—</span><em id="pnextt">—</em></span>
@@ -308,7 +335,7 @@ export function renderMiniApp() {
   var state = {
     q: null, answered: false, screen: "welcome",
     round: { level: 0, index: 0, score: 0, correct: 0, startRank: null },
-    tasbih: { counts: {}, targets: {} }, day: { points: 0, left: 20, cap: 20 }, sec: "adhkar", duas: null, duaCh: null, adhkar: null, adhSource: "", adhTab: null, current: null, cellIndex: {},
+    tasbih: { counts: {}, targets: {} }, day: { points: 0, left: 20, cap: 20 }, sec: "adhkar", duas: null, duaCh: null, tasks: null, khatma: null, adhkar: null, adhSource: "", adhTab: null, current: null, cellIndex: {},
     topTimer: null, lastOrder: []
   };
 
@@ -379,6 +406,154 @@ export function renderMiniApp() {
       '</div>';
     document.getElementById("start").addEventListener("click", screenPick);
     document.getElementById("toTop").addEventListener("click", loadTop);
+  }
+
+  /* ---------- مهام اليوم: أذكار بعد كل صلاة + ورد الختمة ---------- */
+  function stateLabel(t){
+    if (t.state === "done") return "خلصت ✓";
+    if (t.state === "open") return "جاهزة دلوقتي";
+    return t.at ? "بعد " + fmtClock(t.at) : "لسه";
+  }
+  function loadHome(){
+    setTab("play"); state.screen = "home"; stopPolling(); setProgress(0);
+    if (!state.tasks) view.innerHTML = '<div class="spin"></div>';
+    api("/api/tasks", {}).then(function(d){
+      if (!d || !d.ok) { view.innerHTML = '<div class="card"><p class="q">مش قادر أجيب مهام النهارده.</p></div>'; return; }
+      state.tasks = d.tasks || [];
+      state.khatma = d.khatma || { active: false };
+      state.khatmaPoints = d.khatmaPoints || 3;
+      if (d.points != null) paint({ points: d.points, rankTitle: d.rankTitle });
+      drawHome();
+    }).catch(function(){ view.innerHTML = '<div class="card"><p class="q">مش قادر أجيب مهام النهارده.</p></div>'; });
+  }
+
+  function drawHome(){
+    var tasks = state.tasks || [];
+    var doneCount = tasks.filter(function(t){ return t.state === "done"; }).length;
+    var html = '<div class="card">' +
+      '<div class="qtag">مهام النهارده</div>' +
+      '<p class="sub" style="margin:0 0 12px;font-size:12.5px;color:#b9c2e0">أذكار بعد كل صلاة + ورد القرآن. ' +
+      doneCount + ' من ' + tasks.length + ' خلصوا.</p>';
+    html += tasks.map(function(t){
+      var ico = t.state === "done" ? "\u2713" : (t.state === "open" ? "!" : "\u2022");
+      return '<button class="task ' + esc(t.state) + '" type="button" data-p="' + esc(t.id) + '">' +
+        '<span class="tstate">' + ico + '</span>' +
+        '<span class="tmain"><span class="tt">أذكار بعد ' + esc(t.name) + '</span>' +
+        '<span class="ts">' + stateLabel(t) + '</span></span>' +
+        '<span class="tprog">' + t.done + "/" + t.total + '</span>' +
+      '</button>';
+    }).join("");
+    html += khatmaHtml();
+    html += '</div>' +
+      '<button class="btn" id="startQuiz" type="button" style="width:100%;margin-bottom:10px">\uD83C\uDFAF ابدأ المسابقة</button>' +
+      '<button class="btn ghost" id="toTop2" type="button" style="width:100%">شوف المتصدرين</button>';
+    view.innerHTML = html;
+    Array.prototype.forEach.call(view.querySelectorAll(".task"), function(b){
+      b.addEventListener("click", function(){ openPrayerSet(b.dataset.p); });
+    });
+    bindKhatma();
+    document.getElementById("startQuiz").addEventListener("click", screenWelcome);
+    document.getElementById("toTop2").addEventListener("click", loadTop);
+  }
+
+  function khatmaHtml(){
+    var k = state.khatma || { active: false };
+    if (!k.active) {
+      return '<div style="border-top:1px solid var(--line);margin:10px 0 12px"></div>' +
+        '<div class="tt" style="font-size:13.5px;font-weight:800;margin-bottom:4px">\uD83D\uDCD6 ختمة القرآن</div>' +
+        '<p class="ts" style="font-size:11px;color:var(--muted);margin:0 0 10px">604 صفحة. اختار خطة وابدأ.</p>' +
+        '<div class="chips" style="justify-content:flex-start;flex-wrap:wrap">' +
+          '<button class="tchip" type="button" data-plan="30">30 يوم</button>' +
+          '<button class="tchip" type="button" data-plan="60">60 يوم</button>' +
+          '<button class="tchip" type="button" data-plan="custom">مخصص</button>' +
+        '</div>';
+    }
+    var pct = k.percent || 0;
+    var behind = k.behind ? "متأخر " + k.behind + " صفحة" : (k.ahead ? "متقدم " + k.ahead + " صفحة" : "ماشي في الخطة");
+    return '<div style="border-top:1px solid var(--line);margin:10px 0 12px"></div>' +
+      '<div style="display:flex;justify-content:space-between;align-items:baseline">' +
+        '<span class="tt" style="font-size:13.5px;font-weight:800">\uD83D\uDCD6 ورد القرآن</span>' +
+        '<span class="tprog" style="font-size:11px">' + pct + '%</span>' +
+      '</div>' +
+      '<div class="kbar"><i style="transform:scaleX(' + (pct / 100) + ')"></i></div>' +
+      '<div class="kmeta"><span>صفحة ' + k.from + "\u2013" + k.to + ' (جزء ' + k.juzFrom + (k.juzTo !== k.juzFrom ? "\u2013" + k.juzTo : "") + ')</span>' +
+        '<span>' + k.daysLeft + ' يوم فاضل</span></div>' +
+      '<div class="kmeta"><span>' + behind + '</span><span>النهارده ' + k.pagesToday + ' صفحة</span></div>' +
+      '<button class="btn' + (k.doneToday ? " ghost" : "") + '" type="button" id="kdone" style="width:100%"' +
+        (k.doneToday ? " disabled" : "") + '>' + (k.doneToday ? "خلصت ورد النهارده \u2713" : "خلصت ورد النهارده") + '</button>';
+  }
+
+  function bindKhatma(){
+    Array.prototype.forEach.call(view.querySelectorAll("[data-plan]"), function(b){
+      b.addEventListener("click", function(){
+        var plan = b.dataset.plan;
+        if (plan === "custom") {
+          var v = window.prompt("تحب تخلص القرآن في كام يوم؟", "45");
+          var n = Number(v);
+          if (!n || n < 1) return;
+          startKhatma(n);
+          return;
+        }
+        startKhatma(Number(plan));
+      });
+    });
+    var kd = document.getElementById("kdone");
+    if (kd) kd.addEventListener("click", function(){
+      api("/api/khatma", { action: "done" }).then(function(d){
+        if (!d || !d.ok) return;
+        state.khatma = d.khatma || state.khatma;
+        if (d.points != null) paint({ points: d.points });
+        if (d.award && d.award.awarded > 0) celebrate(d.award.awarded, d.points);
+        drawHome();
+      }).catch(function(){});
+    });
+  }
+
+  function startKhatma(days){
+    api("/api/khatma", { action: "start", days: days }).then(function(d){
+      if (!d || !d.ok) return;
+      state.khatma = d.khatma;
+      drawHome();
+    }).catch(function(){});
+  }
+
+  function openPrayerSet(prayerId){
+    if (!state.adhkar) {
+      api("/api/adhkar", {}).then(function(d){
+        state.adhkar = d.chapters || [];
+        state.adhSource = d.source || "";
+        openPrayerSet(prayerId);
+      }).catch(function(){});
+      return;
+    }
+    var ch = null;
+    state.adhkar.forEach(function(x){ if (x.id === "after_prayer") ch = x; });
+    if (!ch) return;
+    var task = null;
+    (state.tasks || []).forEach(function(t){ if (t.id === prayerId) task = t; });
+    state.screen = "set";
+    var cells = ch.cells.map(function(c){
+      return { key: "ap:" + prayerId + ":" + c.key, label: c.label, text: c.text, count: c.count, ref: c.ref, fixed: true };
+    });
+    state.cellIndex = {};
+    cells.forEach(function(c){ state.cellIndex[c.key] = c; });
+    var done = task ? task.done : 0;
+    var total = task ? task.total : cells.length;
+    var html = '<div class="card">' +
+      '<button class="btn ghost" id="backHome" type="button" style="margin:0 0 12px">\u2190 مهام النهارده</button>' +
+      '<div class="qtag">أذكار بعد ' + esc(task ? task.name : "") + '</div>' +
+      '<p class="sub" style="margin:0 0 6px;font-size:12.5px;color:#b9c2e0">' + done + ' من ' + total + ' خلصوا. المهمة بتتحسب لما كل الأجزاء تخلص.</p>' +
+      '<div class="grid">' + cells.map(cellHtml).join("") + '</div>' +
+    '</div><div class="muted">المصدر: ' + esc(state.adhSource || "حصن المسلم") + '</div>';
+    view.innerHTML = html;
+    document.getElementById("backHome").addEventListener("click", loadHome);
+    Array.prototype.forEach.call(view.querySelectorAll(".cell"), function(cell){
+      cell.addEventListener("click", function(){
+        state.current = { cell: state.cellIndex[cell.dataset.k], chapter: "أذكار بعد " + (task ? task.name : ""), from: "set" };
+        buzz(10);
+        renderDhikr(state.current);
+      });
+    });
   }
 
   /* ---------- ٢) اختيار الصعوبة ---------- */
@@ -810,7 +985,9 @@ export function renderMiniApp() {
         '<p class="muted" style="padding-top:8px">العدّاد محفوظ لصاحب البوت، وكل خانة ليها عدّادها.</p>' +
       '</div>';
     document.getElementById("back").addEventListener("click", function(){
+      var from = cur.from;
       state.current = null;
+      if (from === "set") { loadHome(); return; }
       if (state.duaCh && state.screen === "dua") { renderDuaChapter(state.duaCh.id); return; }
       if (state.sec === "duas") { renderDuas(); return; }
       renderAdhkar();
@@ -972,7 +1149,8 @@ export function renderMiniApp() {
     byBrowser();
   }
 
-  document.getElementById("tab-play").addEventListener("click", screenWelcome);
+  document.getElementById("gear").addEventListener("click", openSettings);
+  document.getElementById("tab-play").addEventListener("click", loadHome);
   document.getElementById("tab-adhkar").addEventListener("click", function () {
     state.current = null;   // من التاب تحت: نبدأ من القائمة دايمًا
     renderAdhkar();
@@ -989,12 +1167,55 @@ export function renderMiniApp() {
     if (pray.times && !pray.timer) { tick(); pray.timer = setInterval(tick, 1000); }
   });
 
+  /* ---------- ورقة الفتح: ذكر قصير كل مرة يفتح ---------- */
+  function showSheet(item){
+    var el = document.createElement("div");
+    el.className = "sheet";
+    el.innerHTML = '<div class="in">' +
+      '<div class="kind">' + esc(item.kind || "ذكر") + '</div>' +
+      '<p class="txt">' + esc(item.text) + '</p>' +
+      (item.note ? '<p class="src">' + esc(item.note) + '</p>' : '<p class="src">' + esc(item.from || "") + '</p>') +
+      '<button class="btn" type="button" id="sheetOk" style="width:100%">تمام</button>' +
+      '<p class="src" style="margin:10px 0 0;text-align:center">تقدر تقفلها من ⚙ في أول الشاشة</p>' +
+    '</div>';
+    document.body.appendChild(el);
+    document.getElementById("sheetOk").addEventListener("click", function(){
+      if (el.parentNode) el.parentNode.removeChild(el);
+    });
+  }
+  function maybeShowSheet(){
+    api("/api/open", {}).then(function(d){
+      if (d && d.ok && d.enabled && d.item) showSheet(d.item);
+    }).catch(function(){});
+  }
+
+  /* ---------- الإعدادات ---------- */
+  function openSettings(){
+    api("/api/settings", {}).then(function(d){
+      var on = !d || !d.settings || d.settings.openCard !== false;
+      view.innerHTML = '<div class="card">' +
+        '<button class="btn ghost" id="backHome2" type="button" style="margin:0 0 12px">\u2190 رجوع</button>' +
+        '<div class="qtag">الإعدادات</div>' +
+        '<label class="task" style="cursor:pointer">' +
+          '<span class="tmain"><span class="tt">ورقة عند فتح التطبيق</span>' +
+          '<span class="ts">ذكر أو دعاء قصير كل مرة تفتح</span></span>' +
+          '<input type="checkbox" id="optSheet"' + (on ? " checked" : "") + ' style="width:20px;height:20px">' +
+        '</label>' +
+      '</div>';
+      document.getElementById("backHome2").addEventListener("click", loadHome);
+      document.getElementById("optSheet").addEventListener("change", function(e){
+        api("/api/settings", { action: "set", openCard: e.target.checked }).catch(function(){});
+      });
+    }).catch(function(){});
+  }
+
   var cachedPray = readPrayCache();
   if (cachedPray) applyPrayer(cachedPray);
   loadPrayer();
   api("/api/tasbih", { action: "state" }).then(function(d){ if (d.ok) state.tasbih = { counts: d.counts || {}, targets: d.targets || {} }; }).catch(function(){});
   api("/api/top", {}).then(paint).catch(function(){});
-  screenWelcome();
+  loadHome();
+  maybeShowSheet();
 })();
 </script>
 </body>

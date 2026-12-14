@@ -37,3 +37,7 @@ binding = "AI"
 
 [observability]
 enabled = true
+
+# ---------- الكرون: كل 5 دقايق (288 تشغيل في اليوم) ----------
+[triggers]
+crons = ["*/5 * * * *"]
