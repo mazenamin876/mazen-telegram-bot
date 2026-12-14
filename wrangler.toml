@@ -7,14 +7,14 @@ workers_dev = true
 [vars]
 # المزوّد: mock | gemini | groq | openai | workersai
 # ابدأ بـ mock عشان تشوف البوت شغال من غير أي مفتاح، وبعدها حوّله لـ gemini
-MODEL_PROVIDER = "mock"
+MODEL_PROVIDER = "workersai"
 
 # اسم الموديل عند المزوّد. سيبه فاضي عشان يستخدم الافتراضي في src/config.js
-MODEL_NAME = ""
+MODEL_NAME = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 
 # الحدود
 LIMIT_PER_USER_PER_DAY = "8"    # استخدامات الذكاء الاصطناعي لكل مستخدم في اليوم
-LIMIT_GLOBAL_PER_DAY = "400"    # سقف اليوم لكل المستخدمين (حماية الباقة المجانية)
+LIMIT_GLOBAL_PER_DAY = "60"    # سقف اليوم لكل المستخدمين (حماية الباقة المجانية)
 LIMIT_QUIZ_PER_DAY = "20"       # أقصى عدد إجابات مسابقة للمستخدم في اليوم
 
 # المسابقة: true يعني تظهر كل الأسئلة حتى اللي لسه محتاجة مراجعة شرعية
@@ -23,14 +23,14 @@ QUIZ_SHOW_DRAFT = "true"
 # ---------- المخزن ----------
 # شغّل: npx wrangler kv namespace create BOT_KV
 # وبعدين شيل علامة # عن السطرين وحط الـ id
-# [[kv_namespaces]]
-# binding = "BOT_KV"
-# id = "ضع_الـ_id_هنا"
+[[kv_namespaces]]
+binding = "BOT_KV"
+id = "43e2d97857464430bca3617f7983d2ad"
 
 # ---------- Workers AI (اختياري) ----------
 # لو MODEL_PROVIDER = "workersai" شيل علامة # عن السطرين
-# [ai]
-# binding = "AI"
+[ai]
+binding = "AI"
 
 [observability]
 enabled = true

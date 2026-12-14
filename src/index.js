@@ -8,6 +8,7 @@ import * as C from "./copy.js";
 import { fetchTimings, renderPrayer } from "./features/prayer.js";
 import { chapterMenuRows, renderChapter } from "./features/adhkar.js";
 import { runModelFeature } from "./features/model.js";
+import { chat } from "./providers/index.js";
 import {
   dailyQuestion,
   byId,
@@ -374,6 +375,26 @@ export default {
         } catch (err) {
           return new Response("error: " + err.message, { status: 500 });
         }
+      }
+      // فحص سريع: المخزن والموديل شغالين ولا لأ. بيرجع JSON.
+      if (url.pathname === "/admin/selftest") {
+        if (cfg.webhookSecret && request.headers.get("x-telegram-bot-api-secret-token") !== cfg.webhookSecret) {
+          return new Response("forbidden", { status: 403 });
+        }
+        const store = createStore(env);
+        const out = { provider: cfg.model.provider, model: cfg.model.name, store: "", ai: "" };
+        try {
+          await store.put("selftest", "1", 60);
+          out.store = (await store.get("selftest")) === "1" ? "ok" : "mismatch";
+        } catch (err) {
+          out.store = "error: " + err.message;
+        }
+        try {
+          out.ai = await chat(env, cfg, { system: "أجب بكلمة واحدة بس.", user: "قل: تم", maxTokens: 16 });
+        } catch (err) {
+          out.ai = "error: " + err.message;
+        }
+        return new Response(JSON.stringify(out, null, 2), { headers: { "content-type": "application/json" } });
       }
       return new Response("not found", { status: 404 });
     }
