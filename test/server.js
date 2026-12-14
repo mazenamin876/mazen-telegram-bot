@@ -60,6 +60,51 @@ http
       headers: req.headers,
       body: req.method === "GET" || req.method === "HEAD" ? undefined : body,
     });
+    // شاشة معاينة للمطورين: تفتح التطبيق المصغّر جوّه iframe وتدوس على حاجة
+    // عشان ناخد لقطات من غير تليجرام. بتشتغل محليًا بس.
+    if (req.url.startsWith("/__preview")) {
+      const u = new URL(req.url, "http://localhost");
+      const init = u.searchParams.get("init") || "";
+      const step = u.searchParams.get("step") || "list";
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      res.end(`<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:#eef1f5}iframe{border:0;width:430px;height:932px;display:block}</style>
+<iframe id="f" src="/app?tgWebAppData=${encodeURIComponent(init)}"></iframe>
+<script>
+var step = ${JSON.stringify(step)};
+var f = document.getElementById("f");
+var done = 0;
+setInterval(function () {
+  var d; try { d = f.contentDocument; } catch (e) { return; }
+  if (!d || !d.body) return;
+  if (done === 0) {
+    if (!d.getElementById("noanim")) {
+      var st = d.createElement("style"); st.id = "noanim";
+      st.textContent = "*{animation:none!important;transition:none!important}";
+      d.head.appendChild(st);
+    }
+    var t = d.getElementById("tab-adhkar"); if (t) { t.click(); done = 1; } return;
+  }
+  if (done === 1) {
+    if (!d.querySelector(".srow")) return;
+    done = 2;
+    if (step.indexOf("tab:") === 0) {
+      var chips = d.querySelectorAll(".tchip"); var i = Number(step.slice(4));
+      if (chips[i]) { chips[i].click(); done = 3; }
+    } else if (step.indexOf("row:") === 0) {
+      var rows = d.querySelectorAll(".srow"); var j = Number(step.slice(4));
+      if (rows[j]) { rows[j].click(); done = 3; }
+    }
+    return;
+  }
+  if (done === 2 && step.indexOf("row:") === 0) {
+    var rows2 = d.querySelectorAll(".srow"); var k = Number(step.slice(4));
+    if (rows2[k]) { rows2[k].click(); done = 3; }
+  }
+}, 120);
+</script>`);
+      return;
+    }
+
     try {
       const response = await worker.fetch(request, env, { waitUntil() {} });
       res.writeHead(response.status, { "content-type": response.headers.get("content-type") || "text/plain" });

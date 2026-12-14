@@ -129,19 +129,43 @@ function countFor(text) {
   return 1;
 }
 
+function shortLabel(text) {
+  const t = String(text || "").replace(/\s+/g, " ").trim();
+  if (t.length <= 62) return t;
+  const cut = t.slice(0, 62);
+  const sp = cut.lastIndexOf(" ");
+  return (sp > 32 ? cut.slice(0, sp) : cut) + "…";
+}
+
+const TAB_LABEL = {
+  morning: "الصباح والمساء",
+  sleep: "النوم",
+  wake: "الاستيقاظ",
+  after_prayer: "بعد الصلاة",
+  istighfar: "استغفار",
+  tasbih: "تسبيح",
+};
+
 function adhkarPayload() {
   return {
     ok: true,
+    source: ADHKAR.source,
     chapters: ADHKAR_ORDER.map((id) => {
       const ch = ADHKAR.chapters[id];
       if (!ch) return null;
       return {
         id,
         title: ch.title,
-        entries: ch.entries.map((e) => ({ text: e.text, count: countFor(e.text) })),
+        tab: TAB_LABEL[id] || ch.title,
+        entries: ch.entries.map((e, i) => ({
+          key: `${id}:${i}`,
+          label: shortLabel(e.text),
+          text: e.text,
+          count: countFor(e.text),
+          ref: e.note || "",
+        })),
       };
     }).filter(Boolean),
-    source: ADHKAR.source,
   };
 }
 
@@ -236,16 +260,17 @@ export async function handleMiniApi(env, cfg, store, path, body) {
 
   if (path === "/api/tasbih") {
     const key = `tb:${uid}`;
-    const cur = (await getJSON(store, key, { count: 0, target: 33 })) || { count: 0, target: 33 };
+    const st = (await getJSON(store, key, null)) || { counts: {}, targets: {} };
+    st.counts = st.counts || {};
+    st.targets = st.targets || {};
     const action = String(body.action || "state");
-    if (action === "inc") {
-      cur.count = Math.max(0, Number(cur.count || 0) + 1);
-    } else if (action === "reset") {
-      cur.count = 0;
-    }
-    if (body.target && [33, 99, 100, 1000].includes(Number(body.target))) cur.target = Number(body.target);
-    if (action !== "state") await putJSON(store, key, cur, 60 * 60 * 24 * 365);
-    return { ok: true, count: cur.count, target: cur.target };
+    const k = String(body.key || "free").slice(0, 40);
+    if (action === "inc") st.counts[k] = Math.max(0, Number(st.counts[k] || 0) + 1);
+    else if (action === "reset") st.counts[k] = 0;
+    const t = Number(body.target);
+    if (t && [33, 99, 100, 1000].includes(t)) st.targets[k] = t;
+    if (action !== "state") await putJSON(store, key, st, 60 * 60 * 24 * 365);
+    return { ok: true, counts: st.counts, targets: st.targets };
   }
 
   if (path === "/api/top") {

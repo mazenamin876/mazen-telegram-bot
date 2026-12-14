@@ -99,6 +99,7 @@ export function renderMiniApp() {
   .dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 1.6s infinite}
   @keyframes pulse{50%{opacity:.25}}
 
+  .refbox{margin:10px 0 0;text-align:right}.refbox summary{cursor:pointer;font-size:13px;color:#2b6cb0;list-style:none}.refbox summary::-webkit-details-marker{display:none}.refbox p{margin:8px 0 0;font-size:12px;line-height:1.9;color:#4a5568}
   .dial{width:200px;height:200px;margin:8px auto 14px;border-radius:50%;display:grid;place-items:center;
     background:radial-gradient(circle at 50% 35%,#2b3566,#151a33 70%);border:2px solid rgba(255,255,255,.1);
     box-shadow:0 0 0 10px rgba(106,92,255,.07),inset 0 0 40px rgba(0,0,0,.5);cursor:pointer;
@@ -130,7 +131,8 @@ export function renderMiniApp() {
   .snum{width:34px;height:34px;border-radius:12px;background:rgba(255,255,255,.06);display:grid;place-items:center;
     font-weight:800;color:var(--muted);flex:none;font-size:13px}
   .sname{flex:1;font-weight:700;padding-inline:12px;font-size:16px}
-  .sayah{color:var(--muted);font-size:12px;flex:none}
+  .sayah{color:var(--muted);font-size:13px;flex:none;display:flex;align-items:center;gap:6px}
+  .dotok{width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block}
   .soon{text-align:center;padding:26px 8px}
   .soon b{display:block;font-size:20px;margin-bottom:8px}
   .soon span{color:var(--muted);font-size:14px;line-height:1.9}
@@ -188,7 +190,8 @@ export function renderMiniApp() {
   var state = {
     q: null, answered: false, screen: "welcome",
     round: { level: 0, index: 0, score: 0, correct: 0, startRank: null },
-    tasbih: { count: 0, target: 33 }, adhkar: null, open: {}, topTimer: null, lastOrder: []
+    tasbih: { counts: {}, targets: {} }, adhkar: null, adhSource: "", adhTab: null, current: null,
+    topTimer: null, lastOrder: []
   };
 
   function esc(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
@@ -445,90 +448,143 @@ export function renderMiniApp() {
     // مسار الـ API (لسه مش مربوط): بيتحط هنا بدل السطر اللي فوق.
   }
 
-  /* ---------- ٦) الأذكار والتسبيح ---------- */
+  /* ---------- ٦) الأذكار: قائمة أولًا، وبعدين عدّاد لكل ذكر ---------- */
+  var FREE_DHIKR = {
+    key: "free",
+    label: "تسبيح حر: سبحان الله · الحمد لله · الله أكبر · لا إله إلا الله",
+    text: "سبحان الله — الحمد لله — الله أكبر — لا إله إلا الله",
+    count: 33,
+  };
+
+  function adhChapters(){
+    var list = (state.adhkar || []).slice();
+    list.push({ id: "free", title: "تسبيح حر", entries: [FREE_DHIKR] });
+    return list;
+  }
+
+  function adhTab(){
+    if (!state.adhTab) state.adhTab = (state.adhkar && state.adhkar.length) ? state.adhkar[0].id : "free";
+    return state.adhTab;
+  }
+
+  function savedCount(key){ return state.tasbih.counts[key] || 0; }
+  function targetOf(entry){
+    var t = state.tasbih.targets[entry.key];
+    return t || entry.count || 33;
+  }
+
   function renderAdhkar(){
     setTab("adhkar"); state.screen = "adhkar"; stopPolling(); setProgress(0);
-    var t = state.tasbih;
-    var html = '<div class="card">' +
-      '<div class="dial" id="dial"><div><b id="tcount">' + t.count + '</b><span>من ' + t.target + '</span></div></div>' +
-      '<div class="chips">' + [33,99,100,1000].map(function(n){
-        return '<button class="tchip' + (n===t.target?" on":"") + '" type="button" data-target="' + n + '">' + n + '</button>';
-      }).join("") + '</div>' +
-      '<button class="ghost2" id="reset" type="button">تصفير العدّاد</button></div>';
-
     if (!state.adhkar) {
-      html += '<div class="spin"></div>';
-      view.innerHTML = html; bindDial();
-      api("/api/adhkar", {}).then(function(d){ state.adhkar = d.chapters || []; renderAdhkar(); })
-        .catch(function(){ state.adhkar = []; renderAdhkar(); });
+      view.innerHTML = '<div class="spin"></div>';
+      api("/api/adhkar", {}).then(function(d){
+        state.adhkar = d.chapters || [];
+        state.adhSource = d.source || "";
+        return api("/api/tasbih", { action: "state" });
+      }).then(function(t){
+        if (t && t.ok) state.tasbih = { counts: t.counts || {}, targets: t.targets || {} };
+        renderAdhkar();
+      }).catch(function(){ state.adhkar = []; renderAdhkar(); });
       return;
     }
-    state.adhkar.forEach(function(ch){
-      var open = !!state.open[ch.id];
-      html += '<div class="card"><div class="chead" data-ch="' + ch.id + '"><h3>' + esc(ch.title) + '</h3>' +
-              '<em>' + ch.entries.length + ' ذكر ' + (open ? "▲" : "▼") + '</em></div>';
-      if (open) {
-        ch.entries.forEach(function(e, idx){
-          var key = ch.id + ":" + idx;
-          var c = state.open[key] || 0;
-          html += '<div class="entry"><p class="dch">' + esc(e.text) + '</p><div class="dmeta">' +
-                  '<button class="dcount' + (c >= e.count ? " done" : "") + '" type="button" data-dh="' + key + '" data-need="' + e.count + '">' +
-                  (c >= e.count ? "تم ✓ " : "") + c + '/' + e.count + '</button>' +
-                  '<span class="dt">دوس على العدد لما تقول الذكر</span></div></div>';
-        });
-      }
-      html += '</div>';
+    if (state.current) return renderDhikr(state.current);
+
+    var chapters = adhChapters();
+    var tab = adhTab();
+    var current = null;
+    for (var i = 0; i < chapters.length; i++) if (chapters[i].id === tab) current = chapters[i];
+
+    var html = '<div class="chips" style="flex-wrap:wrap;justify-content:flex-start;margin-bottom:12px">' +
+      chapters.map(function(ch){
+        return '<button class="tchip' + (ch.id === tab ? " on" : "") + '" type="button" data-ch="' + ch.id + '">' +
+               esc(ch.tab || ch.title) + '</button>';
+      }).join("") + '</div>';
+
+    html += '<div class="card"><div class="qtag">' + esc(current ? current.title : "الأذكار") + '</div>' +
+            '<p class="sub" style="margin:0 0 10px;font-size:13px;color:#b9c2e0">اختار الذكر، وهيتفتح عدّاده لوحده.</p>';
+    (current ? current.entries : []).forEach(function(e){
+      var done = savedCount(e.key);
+      var target = targetOf(e);
+      html += '<div class="srow" data-k="' + esc(e.key) + '">' +
+              '<div class="sname" style="font-size:15px;line-height:1.7">' + esc(e.label) + '</div>' +
+              '<div class="sayah">' + (done ? '<i class="dotok"></i>' : "") + "×" + target + '</div></div>';
     });
-    html += '<div class="muted">المصدر: حصن المسلم — نص بس، مفيش صوت.</div>';
-    view.innerHTML = html; bindDial();
-    Array.prototype.forEach.call(view.querySelectorAll(".chead"), function(h){
-      h.addEventListener("click", function(){ var id = h.dataset.ch; state.open[id] = !state.open[id]; renderAdhkar(); });
+    html += '</div>';
+    html += '<div class="muted">المصدر: ' + esc(state.adhSource || "حصن المسلم") + ' — نص بس، مفيش صوت.</div>';
+    view.innerHTML = html;
+
+    Array.prototype.forEach.call(view.querySelectorAll(".tchip"), function(b){
+      b.addEventListener("click", function(){ state.adhTab = b.dataset.ch; state.current = null; renderAdhkar(); });
     });
-    Array.prototype.forEach.call(view.querySelectorAll(".dcount"), function(b){
-      b.addEventListener("click", function(){
-        var k = b.dataset.dh, need = Number(b.dataset.need);
-        state.open[k] = Math.min(need, (state.open[k] || 0) + 1);
-        buzz(state.open[k] >= need ? 30 : 10);
-        renderAdhkar();
+    Array.prototype.forEach.call(view.querySelectorAll(".srow"), function(row){
+      row.addEventListener("click", function(){
+        var key = row.dataset.k;
+        var entries = current ? current.entries : [];
+        for (var j = 0; j < entries.length; j++) if (entries[j].key === key) {
+          state.current = { entry: entries[j], chapter: current.title };
+          renderDhikr(state.current);
+          return;
+        }
       });
     });
   }
-  function bindDial(){
-    var dial = document.getElementById("dial");
-    if (dial) dial.addEventListener("click", function(){
-      buzz(12); state.tasbih.count += 1;
-      var el = document.getElementById("tcount");
-      if (el) el.textContent = state.tasbih.count;
-      if (state.tasbih.count % 10 === 0) buzz(40);
-      api("/api/tasbih", { action: "inc", target: state.tasbih.target }).then(function(d){
-        if (d.ok) { state.tasbih = { count: d.count, target: d.target };
-          var e2 = document.getElementById("tcount"); if (e2) e2.textContent = d.count; }
+
+  function renderDhikr(cur){
+    var e = cur.entry;
+    var count = savedCount(e.key);
+    var target = targetOf(e);
+    view.innerHTML =
+      '<div class="card">' +
+        '<button class="btn ghost" id="back" type="button" style="margin:0 0 12px">→ رجوع للأذكار</button>' +
+        '<div class="qtag">' + esc(cur.chapter) + '</div>' +
+        '<p class="dch" style="font-size:16px;line-height:2">' + esc(e.text) + '</p>' +
+        '<div class="dial" id="dial"><div><b id="tcount">' + count + '</b><span>من ' + target + '</span></div></div>' +
+        '<div class="chips">' + [33,99,100,1000].map(function(n){
+          return '<button class="tchip' + (n===target?" on":"") + '" type="button" data-target="' + n + '">' + n + '</button>';
+        }).join("") + '</div>' +
+        '<button class="ghost2" id="reset" type="button">تصفير العدّاد</button>' +
+        (e.ref ? '<details class="refbox"><summary>التخريج من الكتاب</summary><p>' + esc(e.ref) + '</p></details>' : "") +
+        '<p class="muted" style="padding-top:8px">العدّاد محفوظ لصاحب البوت، وكل ذكر ليه عدّاده.</p>' +
+      '</div>';
+    document.getElementById("back").addEventListener("click", function(){ state.current = null; renderAdhkar(); });
+    document.getElementById("dial").addEventListener("click", function(){
+      buzz(12);
+      state.tasbih.counts[e.key] = (state.tasbih.counts[e.key] || 0) + 1;
+      document.getElementById("tcount").textContent = state.tasbih.counts[e.key];
+      if (state.tasbih.counts[e.key] % 10 === 0) buzz(40);
+      api("/api/tasbih", { action: "inc", key: e.key }).then(function(d){
+        if (d.ok) state.tasbih = { counts: d.counts || {}, targets: d.targets || {} };
       }).catch(function(){});
     });
     Array.prototype.forEach.call(view.querySelectorAll(".tchip"), function(b){
       b.addEventListener("click", function(){
-        state.tasbih.target = Number(b.dataset.target); buzz(8);
-        api("/api/tasbih", { action: "state", target: state.tasbih.target })
-          .then(function(d){ if (d.ok) state.tasbih.target = d.target; renderAdhkar(); })
-          .catch(function(){ renderAdhkar(); });
+        var t = Number(b.dataset.target);
+        state.tasbih.targets[e.key] = t;
+        api("/api/tasbih", { action: "state", key: e.key, target: t }).then(function(d){
+          if (d.ok) state.tasbih = { counts: d.counts || {}, targets: d.targets || {} };
+          renderDhikr(cur);
+        }).catch(function(){ renderDhikr(cur); });
       });
     });
-    var r = document.getElementById("reset");
-    if (r) r.addEventListener("click", function(){
-      state.tasbih.count = 0; buzz(25);
-      api("/api/tasbih", { action: "reset" })
-        .then(function(d){ if (d.ok) state.tasbih.count = d.count; renderAdhkar(); })
-        .catch(function(){ renderAdhkar(); });
+    document.getElementById("reset").addEventListener("click", function(){
+      state.tasbih.counts[e.key] = 0; buzz(25);
+      api("/api/tasbih", { action: "reset", key: e.key }).then(function(d){
+        if (d.ok) state.tasbih = { counts: d.counts || {}, targets: d.targets || {} };
+        renderDhikr(cur);
+      }).catch(function(){ renderDhikr(cur); });
     });
   }
 
   document.getElementById("tab-play").addEventListener("click", screenWelcome);
-  document.getElementById("tab-adhkar").addEventListener("click", renderAdhkar);
+  document.getElementById("tab-adhkar").addEventListener("click", function () {
+    state.current = null;   // من التاب تحت: نبدأ من القائمة دايمًا
+    renderAdhkar();
+  });
   document.getElementById("tab-quran").addEventListener("click", loadQuran);
   document.getElementById("tab-top").addEventListener("click", loadTop);
   document.addEventListener("visibilitychange", function(){ if (document.hidden) stopPolling(); });
 
-  api("/api/tasbih", { action: "state" }).then(function(d){ if (d.ok) state.tasbih = { count: d.count, target: d.target }; }).catch(function(){});
+  api("/api/tasbih", { action: "state" }).then(function(d){ if (d.ok) state.tasbih = { counts: d.counts || {}, targets: d.targets || {} }; }).catch(function(){});
   api("/api/top", {}).then(paint).catch(function(){});
   screenWelcome();
 })();

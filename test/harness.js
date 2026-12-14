@@ -415,16 +415,21 @@ await scenario("الإجابة بتمنح نقط والمتصدرين بيظهر
   assert(top.ok && top.rows.some((r) => r.me), "المستخدم مش في المتصدرين");
 });
 
-await scenario("عدّاد التسبيح بيتزود ويتصفّر ويتحفظ", async ({ env }) => {
+await scenario("عدّاد كل ذكر لوحده: بيتزود ويتصفّر ويتحفظ وبيحفظ الهدف", async ({ env }) => {
   const initData = signInit(424244, env.TELEGRAM_TOKEN);
   const s0 = await apiPost(env, "/api/tasbih", { initData, action: "state" });
-  assert(s0.ok && s0.count === 0, "البداية مش صفر: " + JSON.stringify(s0));
-  await apiPost(env, "/api/tasbih", { initData, action: "inc", target: 99 });
-  const s2 = await apiPost(env, "/api/tasbih", { initData, action: "inc" });
-  assert(s2.count === 2, "العدّاد مش 2: " + s2.count);
-  assert(s2.target === 99, "الهدف مش 99");
-  const s3 = await apiPost(env, "/api/tasbih", { initData, action: "reset" });
-  assert(s3.count === 0, "التصفير ما اشتغلش");
+  assert(s0.ok && !s0.counts["morning:0"], "البداية مش صفر: " + JSON.stringify(s0));
+  await apiPost(env, "/api/tasbih", { initData, action: "inc", key: "morning:0", target: 99 });
+  const s2 = await apiPost(env, "/api/tasbih", { initData, action: "inc", key: "morning:0" });
+  assert(s2.counts["morning:0"] === 2, "عدّاد الصباح مش 2: " + JSON.stringify(s2.counts));
+  assert(s2.targets["morning:0"] === 99, "الهدف مش 99");
+  await apiPost(env, "/api/tasbih", { initData, action: "inc", key: "sleep:1" });
+  const s3 = await apiPost(env, "/api/tasbih", { initData, action: "state" });
+  assert(s3.counts["sleep:1"] === 1, "عدّاد تاني ما اتحفظش لوحده");
+  assert(s3.counts["morning:0"] === 2, "عدّاد الصباح اتلغبط لما زوّدنا ذكر تاني");
+  const s4 = await apiPost(env, "/api/tasbih", { initData, action: "reset", key: "morning:0" });
+  assert(s4.counts["morning:0"] === 0, "التصفير ما اشتغلش");
+  assert(s4.counts["sleep:1"] === 1, "التصفير مسح ذكر تاني");
 });
 
 await scenario("الأذكار بترجع أبواب ونصوص وأعداد", async ({ env }) => {
@@ -435,6 +440,9 @@ await scenario("الأذكار بترجع أبواب ونصوص وأعداد", a
   assert(all.length > 50, "نصوص قليلة");
   assert(all.every((e) => typeof e.count === "number" && e.count >= 1), "عدد ناقص");
   assert(all.some((e) => e.count > 1), "مفيش ولا ذكر بعدد أكبر من واحد");
+  assert(all.every((e) => e.key && e.label && e.text), "ذكر من غير مفتاح أو عنوان");
+  assert(new Set(all.map((e) => e.key)).size === all.length, "فيه مفاتيح مكررة");
+  assert(d.source && /حصن المسلم/.test(d.source), "المصدر مش مذكور: " + d.source);
 });
 
 await scenario("بنك الأسئلة كبير ومصادره كاملة", async () => {
