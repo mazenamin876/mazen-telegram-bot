@@ -20,7 +20,7 @@ export function renderMiniApp() {
   html,body{margin:0;padding:0;color:var(--ink);min-height:100%;
     background:radial-gradient(120% 80% at 50% 0%,#1a2450 0%,var(--bg) 55%,#070a15 100%);
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,Arial,sans-serif}
-  body{padding:12px 14px 104px}
+  body{padding:12px 14px 122px}
   .wrap{max-width:520px;margin:0 auto}
 
   .top{display:flex;gap:8px;margin-bottom:10px}
@@ -156,16 +156,16 @@ export function renderMiniApp() {
     color:var(--gold);font-family:inherit;direction:ltr}
   .dcard.done .dcount2{color:var(--green);border-color:rgba(61,220,151,.45)}
   /* ---------- مهام اليوم ---------- */
-  .task{display:flex;align-items:center;gap:10px;width:100%;background:rgba(255,255,255,.035);
-    border:1px solid var(--line);border-radius:15px;padding:11px 12px;margin-bottom:7px;color:var(--ink);
+  .task{display:flex;align-items:center;gap:8px;width:100%;background:rgba(255,255,255,.035);
+    border:1px solid var(--line);border-radius:13px;padding:8px 10px;margin-bottom:6px;color:var(--ink);
     font-family:inherit;text-align:right;cursor:pointer}
-  .task .tstate{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex:none;
-    font-size:12px;font-weight:800;border:1px solid var(--line);color:var(--muted)}
+  .task .tstate{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;flex:none;
+    font-size:11px;font-weight:800;border:1px solid var(--line);color:var(--muted)}
   .task.done .tstate{background:rgba(61,220,151,.18);border-color:rgba(61,220,151,.55);color:var(--green)}
   .task.open .tstate{border-color:rgba(255,199,74,.6);color:var(--gold)}
   .task .tmain{flex:1;min-width:0}
-  .task .tt{display:block;font-size:13.5px;font-weight:800}
-  .task .ts{display:block;font-size:10.5px;color:var(--muted);margin-top:2px}
+  .task .tt{display:block;font-size:13px;font-weight:800}
+  .task .ts{display:block;font-size:10px;color:var(--muted);margin-top:1px}
   .task .tprog{font-size:11px;font-weight:800;color:var(--gold);direction:ltr}
   .task.done .tprog{color:var(--green)}
   .kbar{height:7px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin:9px 0}
@@ -431,8 +431,10 @@ export function renderMiniApp() {
     var tasks = state.tasks || [];
     var doneCount = tasks.filter(function(t){ return t.state === "done"; }).length;
     var html = '<div class="card">' +
-      '<div class="qtag">مهام النهارده</div>' +
-      '<p class="sub" style="margin:0 0 12px;font-size:12.5px;color:#b9c2e0">أذكار بعد كل صلاة + ورد القرآن. ' +
+      khatmaHtml() +
+      '<div style="border-top:1px solid var(--line);margin:12px 0 10px"></div>' +
+      '<div class="qtag">مهام الصلوات</div>' +
+      '<p class="sub" style="margin:0 0 10px;font-size:12px;color:#b9c2e0">أذكار بعد كل صلاة. ' +
       doneCount + ' من ' + tasks.length + ' خلصوا.</p>';
     html += tasks.map(function(t){
       var ico = t.state === "done" ? "\u2713" : (t.state === "open" ? "!" : "\u2022");
@@ -443,7 +445,6 @@ export function renderMiniApp() {
         '<span class="tprog">' + t.done + "/" + t.total + '</span>' +
       '</button>';
     }).join("");
-    html += khatmaHtml();
     html += '</div>' +
       '<button class="btn" id="startQuiz" type="button" style="width:100%;margin-bottom:10px">\uD83C\uDFAF ابدأ المسابقة</button>' +
       '<button class="btn ghost" id="toTop2" type="button" style="width:100%">شوف المتصدرين</button>';
@@ -459,9 +460,8 @@ export function renderMiniApp() {
   function khatmaHtml(){
     var k = state.khatma || { active: false };
     if (!k.active) {
-      return '<div style="border-top:1px solid var(--line);margin:10px 0 12px"></div>' +
-        '<div class="tt" style="font-size:13.5px;font-weight:800;margin-bottom:4px">\uD83D\uDCD6 ختمة القرآن</div>' +
-        '<p class="ts" style="font-size:11px;color:var(--muted);margin:0 0 10px">604 صفحة. اختار خطة وابدأ.</p>' +
+      return '<div class="qtag">ورد القرآن</div>' +
+        '<p class="ts" style="font-size:11.5px;color:#b9c2e0;margin:0 0 10px">مفيش خطة لسه. المصحف 604 صفحة — اختار خطة الختمة:</p>' +
         '<div class="chips" style="justify-content:flex-start;flex-wrap:wrap">' +
           '<button class="tchip" type="button" data-plan="30">30 يوم</button>' +
           '<button class="tchip" type="button" data-plan="60">60 يوم</button>' +
@@ -470,9 +470,9 @@ export function renderMiniApp() {
     }
     var pct = k.percent || 0;
     var behind = k.behind ? "متأخر " + k.behind + " صفحة" : (k.ahead ? "متقدم " + k.ahead + " صفحة" : "ماشي في الخطة");
-    return '<div style="border-top:1px solid var(--line);margin:10px 0 12px"></div>' +
+    return '<div class="qtag">ورد القرآن</div>' +
       '<div style="display:flex;justify-content:space-between;align-items:baseline">' +
-        '<span class="tt" style="font-size:13.5px;font-weight:800">\uD83D\uDCD6 ورد القرآن</span>' +
+        '<span class="tt" style="font-size:13px;font-weight:800">خطة ' + k.days + ' يوم · ' + k.perDay + ' صفحة/يوم</span>' +
         '<span class="tprog" style="font-size:11px">' + pct + '%</span>' +
       '</div>' +
       '<div class="kbar"><i style="transform:scaleX(' + (pct / 100) + ')"></i></div>' +
@@ -1060,6 +1060,7 @@ export function renderMiniApp() {
     pray.lastNext = null;   // بيانات جديدة → نعيد رسم شريط الصلوات
     tick();
     if (!pray.timer) pray.timer = setInterval(tick, 1000);
+    if (state.screen === "home") loadHome();   // المهام بتحتاج المواقيت عشان حالتها
   }
 
   function two(n){ return (n < 10 ? "0" : "") + n; }
