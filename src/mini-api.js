@@ -126,6 +126,66 @@ function shortLabel(text) {
   return (sp > 32 ? cut.slice(0, sp) : cut) + "…";
 }
 
+// لو عنوان خانة بيبان زي عنوان خانة قبلها (نفس البداية)، نبدأ عنوانها من أول حرف
+// بيفرق بينهم، عشان الشبكة ما تعرضش خانتين شكلهم واحد.
+const AR_MARK = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/;
+
+// بنقارن الحروف بس (من غير تشكيل ولا مسافات ولا علامات) عشان نعرف الخانتين اللي
+// عنوانهم المقطوع بيتقري زي بعض.
+function sigOf(text) {
+  const t = String(text || "");
+  const chars = [];
+  const pos = [];
+  for (let k = 0; k < t.length; k++) {
+    const ch = t[k];
+    if (AR_MARK.test(ch)) continue;
+    if (/[\u0621-\u064AA-Za-z0-9]/.test(ch)) { chars.push(ch); pos.push(k); }
+  }
+  return { sig: chars.join(""), pos };
+}
+
+function tailFrom(text, sig, skip) {
+  const src = String(text || "");
+  let start = sig.pos[Math.min(skip, sig.pos.length - 1)];
+  // لو القطع وقع جوّه كلمة، نرجع لأول الكلمة عشان العنوان يبدأ بكلمة كاملة
+  if (/[\u0621-\u064A]/.test(src[start - 1] || " ")) {
+    const before = src.slice(0, start);
+    const sp = before.search(/\s(?=\S*$)/);
+    if (sp >= 0) start = sp + 1;
+  }
+  return src.slice(start).replace(/^[\s،,.:؛…()]+/, "").replace(/[\s،,.:؛…()]+$/, "").trim();
+}
+
+// لو خانتين في نفس الباب عنوانهم المقطوع بيتقري زي بعض، بنعيد عنوان واحدة منهم
+// يبدأ من أول حرف بيفرق بينهم، عشان الشبكة ما تعرضش خانتين شكلهم واحد.
+function distinctLabels(cells) {
+  for (let i = 0; i < cells.length; i++) {
+    const b = String(cells[i].text || "");
+    const sb = sigOf(b);
+    const lb = sigOf(shortLabel(b)).sig;
+    for (let j = 0; j < i; j++) {
+      const a = String(cells[j].text || "");
+      const la = sigOf(shortLabel(a)).sig;
+      let p = 0;
+      while (p < la.length && p < lb.length && la[p] === lb[p]) p++;
+      const collide = la === lb || p >= Math.min(la.length, lb.length) * 0.8;
+      if (!collide) continue;
+      const sa = sigOf(a).sig;
+      let L = 0;
+      while (L < sa.length && L < sb.sig.length && sa[L] === sb.sig[L]) L++;
+      const tailA = tailFrom(a, sigOf(a), L);
+      const tailB = tailFrom(b, sb, L);
+      let target = cells[i];
+      let tail = tailB;
+      if (sb.sig.startsWith(sa) && tailA.length >= 6) { target = cells[j]; tail = tailA; }
+      else if (tailB.length < 6 && tailA.length >= 6) { target = cells[j]; tail = tailA; }
+      if (tail.length >= 6) target.label = "…" + shortLabel(tail).replace(/^…+/, "");
+      break;
+    }
+  }
+  return cells;
+}
+
 const PREAMBLE = /^الحمد لله وحده\s*[،,]\s*والصلاة والسلام على من لا نبي بعده/;
 
 const TAB_LABEL = {
@@ -137,7 +197,7 @@ const TAB_LABEL = {
   tasbih: "تسبيح",
 };
 
-function adhkarPayload() {
+export function adhkarPayload() {
   return {
     ok: true,
     source: ADHKAR.source,
@@ -159,7 +219,7 @@ function adhkarPayload() {
           });
         });
       });
-      return { id, title: ch.title, tab: TAB_LABEL[id] || ch.title, cells };
+      return { id, title: ch.title, tab: TAB_LABEL[id] || ch.title, cells: distinctLabels(cells) };
     }).filter(Boolean),
   };
 }
