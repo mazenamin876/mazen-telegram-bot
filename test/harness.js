@@ -6,6 +6,8 @@ import worker, { handleUpdate } from "../src/index.js";
 import { loadConfig } from "../src/config.js";
 import { resetMemoryStore, createStore, putJSON } from "../src/store.js";
 import { QUIZ } from "../src/data/quiz.js";
+import { DUAS } from "../src/data/duas.js";
+import { countOf } from "../src/features/adhkar-parts.js";
 import { buildPrompt } from "../src/features/model.js";
 
 // ---------------- شبكة وهمية ----------------
@@ -492,6 +494,33 @@ await scenario("الحد اليومي لنقاط الأذكار 20 نقطة", as
   const over = await apiPost(env, "/api/tasbih", { initData, action: "inc", key: "after_prayer:0:0" });
   assert(over.award.awarded === 0, "نقاط زيادة بعد الحد: " + JSON.stringify(over.award));
   assert(over.points === 20, "المجموع عدّى الحد: " + over.points);
+});
+
+await scenario("الأدعية: أبواب من حصن المسلم ونصوصها زي المصدر بالحرف", async ({ env }) => {
+  const initData = signInit(424236, env.TELEGRAM_TOKEN);
+  const list = await apiPost(env, "/api/duas", { initData });
+  assert(list.ok === true && Array.isArray(list.chapters), "قائمة الأدعية فشلت: " + JSON.stringify(list).slice(0, 120));
+  assert(list.chapters.length === 95, "عدد الأبواب مش 95: " + list.chapters.length);
+  assert(/حصن المسلم/.test(list.source), "المصدر مش مذكور: " + list.source);
+  const total = list.chapters.reduce((a, ch) => a + ch.count, 0);
+  assert(total === 163, "عدد الأدعية مش 163: " + total);
+  const one = await apiPost(env, "/api/dua", { initData, ch: list.chapters[0].id });
+  assert(one.ok && one.chapter && one.chapter.entries.length === list.chapters[0].count, "نصوص الباب الأول ناقصة");
+  const src = DUAS.chapters[0];
+  one.chapter.entries.forEach((e, i) => {
+    assert(e.text === src.entries[i].text, "النص اتغيّر في " + e.key);
+    assert(e.note === src.entries[i].note, "التخريج اتغيّر في " + e.key);
+  });
+  const counted = [];
+  for (const ch of DUAS.chapters.slice(0, 30)) {
+    ch.entries.forEach((e, i) => { if (countOf(e.text) > 1) counted.push({ key: "dua:" + ch.id + ":" + i, n: countOf(e.text) }); });
+  }
+  assert(counted.length > 0, "مفيش ولا دعاء بعدد في أول 30 باب");
+  const k = counted[0].key;
+  const st = await apiPost(env, "/api/tasbih", { initData, action: "state", key: k, target: 100 });
+  assert(st.targets[k] === undefined, "هدف دعاء اتغيّر من الشرائح: " + JSON.stringify(st.targets));
+  const inc = await apiPost(env, "/api/tasbih", { initData, action: "inc", key: k });
+  assert(inc.counts[k] === 1, "عدّاد الدعاء ما اشتغلش: " + JSON.stringify(inc.counts));
 });
 
 await scenario("مواقيت الصلاة: بترجع الأوقات والهجري وطريقة الحساب", async ({ env }) => {

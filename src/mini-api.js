@@ -5,6 +5,7 @@ import { getJSON, putJSON, getNum } from "./store.js";
 import { cairoDate } from "./time.js";
 import { dailyQuestion, byId, pointsFor, visibleBank, getWeekly, leaderboard, rankOf, addBonusPoints } from "./features/quiz.js";
 import { ADHKAR } from "./data/adhkar.js";
+import { DUAS } from "./data/duas.js";
 import { ADHKAR_ORDER } from "./features/adhkar.js";
 import { splitEntry, countOf, partKey } from "./features/adhkar-parts.js";
 
@@ -197,6 +198,13 @@ const TAB_LABEL = {
   tasbih: "تسبيح",
 };
 
+// الصلاة على النبي ﷺ كعدّاد مستقل: النص من الكتاب نفسه (زي ما هو) وعدده عشر مرات
+const SALAWAT_ENTRY = (() => {
+  const list = (ADHKAR.chapters.morning && ADHKAR.chapters.morning.entries) || [];
+  const found = list.find((e) => /^اللهم صل وسلم على نبينا محمد/.test(String(e.text || "")));
+  return found || { text: "اللهم صل وسلم على نبينا محمد", note: "" };
+})();
+
 export function adhkarPayload() {
   return {
     ok: true,
@@ -220,7 +228,18 @@ export function adhkarPayload() {
         });
       });
       return { id, title: ch.title, tab: TAB_LABEL[id] || ch.title, cells: distinctLabels(cells) };
-    }).filter(Boolean),
+    }).filter(Boolean).concat([{
+      id: "salawat",
+      title: "الصلاة على النبي ﷺ",
+      tab: "صلِّ على محمد",
+      cells: [{
+        key: "salawat:0",
+        label: shortLabel(SALAWAT_ENTRY.text),
+        text: SALAWAT_ENTRY.text,
+        count: 10,
+        ref: SALAWAT_ENTRY.note || "",
+      }],
+    }]),
   };
 }
 
@@ -283,14 +302,35 @@ function adhkarTargets() {
   }
   return ADHKAR_TARGETS;
 }
+// الأدعية: العدّاد بس للدعاء اللي فيه عدد مذكور في الكتاب، وهدفه هو العدد ده
+let DUA_TARGETS = null;
+function duaTargets() {
+  if (!DUA_TARGETS) {
+    DUA_TARGETS = {};
+    DUAS.chapters.forEach((ch) => {
+      ch.entries.forEach((e, i) => {
+        const n = countOf(e.text);
+        if (n > 1) DUA_TARGETS["dua:" + ch.id + ":" + i] = n;
+      });
+    });
+  }
+  return DUA_TARGETS;
+}
+function sourceTarget(k) {
+  return adhkarTargets()[k] || duaTargets()[k] || 0;
+}
+function isDuaKey(k) {
+  return !!duaTargets()[k];
+}
 function allowedTargets(k) {
-  const own = adhkarTargets()[k] || 0;
+  const own = sourceTarget(k);
+  if (isDuaKey(k)) return [own];
   const out = FREE_TARGETS.slice();
   if (own && out.indexOf(own) < 0) out.push(own);
   return own ? out : FREE_TARGETS;
 }
 function tasbihTarget(k, st) {
-  const own = adhkarTargets()[k] || 0;
+  const own = sourceTarget(k);
   const chosen = Number(st.targets[k]);
   if (chosen && allowedTargets(k).indexOf(chosen) >= 0) return chosen;
   return own || (k === "free" ? 33 : 0);
@@ -446,6 +486,36 @@ export async function handleMiniApi(env, cfg, store, path, body) {
       points: fresh.points,
       rankTitle: rankTitle(fresh.points),
       nextRank: nextRank(fresh.points),
+    };
+  }
+
+  // قائمة أبواب الأدعية: عناوين وأعداد بس، عشان الصفحة تفضل خفيفة
+  if (path === "/api/duas") {
+    return {
+      ok: true,
+      source: DUAS.source,
+      chapters: DUAS.chapters.map((ch) => ({ id: ch.id, title: ch.title, count: ch.entries.length })),
+    };
+  }
+
+  // نصوص باب واحد من الأدعية لما المستخدم يفتحه
+  if (path === "/api/dua") {
+    const id = String(body.ch || "").slice(0, 12);
+    const ch = DUAS.chapters.find((x) => x.id === id);
+    if (!ch) return { ok: false, error: "الباب مش موجود" };
+    return {
+      ok: true,
+      source: DUAS.source,
+      chapter: {
+        id: ch.id,
+        title: ch.title,
+        entries: ch.entries.map((e, i) => ({
+          key: "dua:" + ch.id + ":" + i,
+          text: e.text,
+          note: e.note,
+          count: countOf(e.text),
+        })),
+      },
     };
   }
 

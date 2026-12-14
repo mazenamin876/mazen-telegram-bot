@@ -135,6 +135,26 @@ export function renderMiniApp() {
   @keyframes cupin{0%{transform:rotate(-12deg) scale(.5)}70%{transform:rotate(5deg) scale(1.06)}100%{transform:rotate(0) scale(1)}}
   @keyframes fadeup{to{opacity:0;transform:translateY(-28px) scale(.97)}}
   .allow{font-size:11px;color:var(--muted);margin:0 0 10px;text-align:center}
+  /* ---------- قسم الأدعية ---------- */
+  .seg{display:flex;gap:6px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:14px;
+    padding:4px;margin-bottom:10px}
+  .sg{flex:1;background:transparent;border:0;color:var(--muted);font-family:inherit;font-weight:800;font-size:13px;
+    padding:9px 6px;border-radius:11px;cursor:pointer}
+  .sg.on{background:rgba(106,92,255,.22);color:var(--ink)}
+  .drow{display:flex;align-items:center;gap:8px;width:100%;text-align:right;background:rgba(255,255,255,.035);
+    border:1px solid var(--line);border-radius:14px;padding:12px 13px;margin-bottom:7px;color:var(--ink);
+    font-family:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
+  .drow span{flex:1}
+  .drow em{font-style:normal;color:var(--muted);font-size:11px;font-weight:700}
+  .dcard{background:rgba(255,255,255,.035);border:1px solid var(--line);border-radius:16px;padding:13px;
+    margin-bottom:9px;cursor:default}
+  .dcard.tap{cursor:pointer}
+  .dcard.done{border-color:rgba(61,220,151,.5);background:rgba(61,220,151,.08)}
+  .dtext{margin:0;font-size:14.5px;line-height:2;color:#e6ebff;white-space:pre-line}
+  .dcount2{margin-top:9px;display:inline-flex;align-items:baseline;gap:5px;background:rgba(255,255,255,.05);
+    border:1px solid var(--line);border-radius:11px;padding:6px 11px;font-size:12.5px;font-weight:800;
+    color:var(--gold);font-family:inherit;direction:ltr}
+  .dcard.done .dcount2{color:var(--green);border-color:rgba(61,220,151,.45)}
   .dch{font-size:15px;line-height:1.95;margin:0 0 10px;color:#e6ebff;white-space:pre-line}
   .muted{color:var(--muted);font-size:13px;text-align:center;padding:18px 0}
   .srow{display:flex;justify-content:space-between;align-items:center;padding:14px 6px;border-bottom:1px solid var(--line);cursor:pointer;text-decoration:none;color:inherit}
@@ -147,27 +167,19 @@ export function renderMiniApp() {
     margin:30px auto;animation:sp .8s linear infinite}
   @keyframes sp{to{transform:rotate(360deg)}}
 
-  /* ---------- كارت المواقيت (رأس التطبيق) ---------- */
-  .pcard{background:linear-gradient(165deg,#25315f,#171d3c 58%,#121731);border:1px solid rgba(255,255,255,.09);
-    border-radius:26px;padding:16px;margin-bottom:10px;box-shadow:0 22px 46px -28px rgba(0,0,0,.95)}
-  .phead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
-  .phead b{display:block;font-size:15px;font-weight:800}
-  .phead small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
-  .pmain{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px 0 12px}
-  .pnext small{display:block;color:var(--muted);font-size:12px;margin-bottom:4px}
-  .pnext b{display:block;font-size:26px;font-weight:800;line-height:1.25}
-  .pnext em{font-style:normal;color:var(--gold);font-size:14px;font-weight:800}
-  .pcd{text-align:center;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:18px;
-    padding:10px 14px;min-width:116px}
-  .pcd b{display:block;font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}
-  .pcd small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
-  .pstrip{display:flex;justify-content:space-between;gap:5px;border-top:1px solid var(--line);padding-top:10px}
-  .pp{flex:1;text-align:center;border-radius:14px;padding:7px 2px;border:1px solid transparent}
-  .pp small{display:block;color:var(--muted);font-size:11px}
-  .pp b{display:block;font-size:13px;margin-top:3px;font-variant-numeric:tabular-nums;font-weight:800}
-  .pp.now{background:rgba(61,220,151,.12);border-color:rgba(61,220,151,.4)}
-  .pp.now small,.pp.now b{color:var(--ink)}
-  .psrc{color:#7d88b3;font-size:10.5px;text-align:center;margin-top:10px;line-height:1.8;min-height:3.6em}
+  /* ---------- شريط المواقيت: سطر واحد رفيع فوق ---------- */
+  .pbar{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.035);border:1px solid var(--line);
+    border-radius:14px;padding:7px 11px;margin-bottom:6px}
+  .pbnext{font-size:12px;font-weight:800;white-space:nowrap}
+  .pbnext em{font-style:normal;color:var(--gold);font-weight:800;margin-inline-start:4px}
+  .pbcd{margin-inline-start:auto;font-size:12px;font-weight:800;color:var(--green);
+    font-variant-numeric:tabular-nums;white-space:nowrap}
+  .pbmeta{font-size:9.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46%}
+  .pbtimes{display:flex;justify-content:space-between;gap:4px;font-size:9px;color:var(--muted);
+    padding:0 3px;margin-bottom:8px;font-variant-numeric:tabular-nums}
+  .pbtimes .now{color:var(--ink);font-weight:800}
+  .pbsrc{font-size:8.5px;color:#6b769f;text-align:center;margin:-5px 0 8px;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
 
   .stats{display:flex;gap:6px;margin-bottom:10px}
   .stat{flex:1;background:rgba(255,255,255,.035);border:1px solid var(--line);border-radius:14px;
@@ -175,52 +187,40 @@ export function renderMiniApp() {
   .stat b{display:block;font-size:15px;font-weight:800}
   .stat small{color:var(--muted);font-weight:600;font-size:10.5px}
 
-  /* ---------- خانات الأذكار ---------- */
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:8px}
-  .cell{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:16px;padding:10px 9px 8px;
-    display:flex;flex-direction:column;justify-content:space-between;min-height:104px;cursor:pointer;
-    transition:transform .1s,background .2s,border-color .2s}
-  .cell:active{transform:scale(.97)}
-  .cell.done{background:rgba(61,220,151,.12);border-color:rgba(61,220,151,.45)}
-  .clabel{font-size:12px;line-height:1.65;font-weight:700;color:var(--ink);display:-webkit-box;
-    -webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-  .cnum{display:flex;align-items:baseline;gap:1px;margin-top:8px;font-variant-numeric:tabular-nums;
-    direction:ltr;justify-content:flex-start}
-  .cnum b{font-size:16px;font-weight:800;color:var(--gold)}
-  .cnum i{font-style:normal;font-size:12px;color:var(--muted);font-weight:700}
+  /* ---------- خانات الأذكار: دواير ---------- */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;justify-items:center}
+  .cell{width:100%;aspect-ratio:1;border-radius:50%;cursor:pointer;position:relative;
+    background:radial-gradient(circle at 50% 30%,rgba(255,255,255,.07),rgba(255,255,255,.03));
+    border:1px solid var(--line);display:grid;place-items:center;padding:12px;
+    transition:transform .12s ease,background .2s ease,border-color .2s ease}
+  .cell:active{transform:scale(.96)}
+  .cell.done{background:radial-gradient(circle at 50% 30%,rgba(61,220,151,.20),rgba(61,220,151,.07));
+    border-color:rgba(61,220,151,.55)}
+  .cin{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    text-align:center;width:100%;overflow:hidden}
+  .clabel{font-size:9.5px;line-height:1.35;font-weight:700;color:#c9d2ee;display:-webkit-box;
+    -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:100%}
+  .cnum{display:flex;align-items:baseline;gap:1px;direction:ltr;font-variant-numeric:tabular-nums;line-height:1}
+  .cnum b{font-size:21px;font-weight:800;color:var(--gold)}
+  .cnum i{font-style:normal;font-size:11px;color:var(--muted);font-weight:700}
   .cell.done .cnum b{color:var(--green)}
-  .cdone{display:none;margin-top:5px;font-size:10.5px;font-weight:800;color:var(--green)}
+  .cell.done .cnum i{color:rgba(61,220,151,.8)}
+  .cdone{display:none;font-size:9px;font-weight:800;color:var(--green);letter-spacing:.2px}
   .cell.done .cdone{display:block}
   .dial.done{border-color:rgba(61,220,151,.55);box-shadow:0 0 0 10px rgba(61,220,151,.10),inset 0 0 40px rgba(0,0,0,.5)}
   .dial.done b{color:var(--green)}
   .doneline{margin:0 0 6px;text-align:center;font-size:13px;font-weight:800;color:var(--green)}
-  .cmore{background:none;border:0;padding:4px 0 0;margin:0;color:#8ea0d8;font-family:inherit;font-size:10.5px;
-    font-weight:700;cursor:pointer;text-align:right}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <section class="pcard">
-    <div class="phead">
-      <div>
-        <b id="pcity">القاهرة</b>
-        <small id="phijri">—</small>
-      </div>
-    </div>
-    <div class="pmain">
-      <div class="pnext">
-        <small>الصلاة الجاية</small>
-        <b id="pnext">—</b>
-        <em id="pnextt">—</em>
-      </div>
-      <div class="pcd">
-        <b id="pcd">--:--:--</b>
-        <small>فاضل</small>
-      </div>
-    </div>
-    <div class="pstrip" id="pstrip"><div class="pp"><small>الفجر</small><b>—</b></div><div class="pp"><small>الظهر</small><b>—</b></div><div class="pp"><small>العصر</small><b>—</b></div><div class="pp"><small>المغرب</small><b>—</b></div><div class="pp"><small>العشاء</small><b>—</b></div></div>
-    <div class="psrc" id="psrc">المواقيت: AlAdhan</div>
+  <section class="pbar">
+    <span class="pbnext"><span id="pnext">—</span><em id="pnextt">—</em></span>
+    <span class="pbcd" id="pcd">--:--:--</span>
+    <span class="pbmeta"><span id="pcity">القاهرة</span> · <span id="phijri">—</span></span>
   </section>
+  <div class="pbtimes" id="pstrip"><span>الفجر —</span><span>الظهر —</span><span>العصر —</span><span>المغرب —</span><span>العشاء —</span></div>
+  <div class="pbsrc" id="psrc">المواقيت: AlAdhan</div>
 
   <div class="stats">
     <div class="stat"><b id="points">0</b><small>نقطة</small></div>
@@ -308,7 +308,7 @@ export function renderMiniApp() {
   var state = {
     q: null, answered: false, screen: "welcome",
     round: { level: 0, index: 0, score: 0, correct: 0, startRank: null },
-    tasbih: { counts: {}, targets: {} }, day: { points: 0, left: 20, cap: 20 }, adhkar: null, adhSource: "", adhTab: null, current: null, cellIndex: {},
+    tasbih: { counts: {}, targets: {} }, day: { points: 0, left: 20, cap: 20 }, sec: "adhkar", duas: null, duaCh: null, adhkar: null, adhSource: "", adhTab: null, current: null, cellIndex: {},
     topTimer: null, lastOrder: []
   };
 
@@ -632,24 +632,103 @@ export function renderMiniApp() {
     var n = savedCount(c.key);
     var t = targetOf(c);
     return '<div class="cell' + (n >= t ? " done" : "") + '" data-k="' + esc(c.key) + '">' +
-             '<span class="clabel">' + esc(c.label) + '</span>' +
-             '<span class="cnum"><b>' + n + '</b><i>/' + t + '</i></span>' +
-             '<span class="cdone">تم ✓</span>' +
-             '<button class="cmore" type="button" data-open="' + esc(c.key) + '">النص</button>' +
+             '<span class="cin">' +
+               '<span class="clabel">' + esc(c.label) + '</span>' +
+               '<span class="cnum"><b>' + n + '</b><i>/' + t + '</i></span>' +
+               '<span class="cdone">تم ✓</span>' +
+             '</span>' +
            '</div>';
   }
 
-  function paintCell(el, key){
-    var c = state.cellIndex[key];
-    if (!el || !c) return;
-    var n = savedCount(key);
-    var t = targetOf(c);
-    el.querySelector(".cnum").innerHTML = '<b>' + n + '</b><i>/' + t + '</i>';
-    el.className = "cell" + (n >= t ? " done" : "");
+  function segHtml(){
+    return '<div class="seg">' +
+      '<button class="sg' + (state.sec !== "duas" ? " on" : "") + '" type="button" data-sec="adhkar">الأذكار</button>' +
+      '<button class="sg' + (state.sec === "duas" ? " on" : "") + '" type="button" data-sec="duas">الأدعية</button>' +
+    '</div>';
+  }
+  function bindSeg(){
+    Array.prototype.forEach.call(view.querySelectorAll(".sg"), function(b){
+      b.addEventListener("click", function(){
+        state.sec = b.dataset.sec;
+        state.current = null; state.duaCh = null;
+        if (state.sec === "duas") renderDuas(); else renderAdhkar();
+      });
+    });
+  }
+
+  /* ---------- الأدعية: قائمة الأبواب ثم نصوص الباب ---------- */
+  function renderDuas(){
+    setTab("adhkar"); state.screen = "duas"; stopPolling(); setProgress(0);
+    state.sec = "duas";
+    if (!state.duas) {
+      view.innerHTML = segHtml() + '<div class="spin"></div>';
+      bindSeg();
+      api("/api/duas", {}).then(function(d){
+        state.duas = (d && d.chapters) || [];
+        state.duaSource = (d && d.source) || "";
+        renderDuas();
+      }).catch(function(){ state.duas = []; renderDuas(); });
+      return;
+    }
+    var html = segHtml() +
+      '<div class="card"><div class="qtag">أبواب الأدعية</div>' +
+      '<p class="sub" style="margin:0 0 12px;font-size:12.5px;color:#b9c2e0">اختار الباب، وتقدر تقرا نص الدعاء كامل.</p>';
+    html += state.duas.map(function(ch){
+      return '<button class="drow" type="button" data-ch="' + esc(ch.id) + '"><span>' + esc(ch.title) +
+             '</span><em>' + ch.count + '</em></button>';
+    }).join("");
+    html += '</div><div class="muted">المصدر: ' + esc(state.duaSource || "حصن المسلم") + ' — نص بس، مفيش صوت.</div>';
+    view.innerHTML = html;
+    bindSeg();
+    Array.prototype.forEach.call(view.querySelectorAll(".drow"), function(b){
+      b.addEventListener("click", function(){ renderDuaChapter(b.dataset.ch); });
+    });
+  }
+
+  function renderDuaChapter(id){
+    state.screen = "dua";
+    view.innerHTML = '<div class="spin"></div>';
+    api("/api/dua", { ch: id }).then(function(d){
+      if (!d || !d.ok || !d.chapter) {
+        view.innerHTML = '<div class="card"><p class="q">' + esc((d && d.error) || "مش قادر أجيب الباب") + '</p></div>';
+        return;
+      }
+      state.duaCh = d.chapter;
+      state.duaChSource = d.source || state.duaSource || "";
+      var ch = d.chapter;
+      var html = '<div class="card">' +
+        '<button class="btn ghost" id="back2" type="button" style="margin:0 0 12px">→ كل الأبواب</button>' +
+        '<div class="qtag">' + esc(ch.title) + '</div>';
+      html += ch.entries.map(function(e){
+        var counted = e.count > 1;
+        var n = savedCount(e.key);
+        var cls = "dcard" + (counted ? " tap" : "") + (counted && n >= e.count ? " done" : "");
+        return '<div class="' + cls + '" data-k="' + esc(e.key) + '">' +
+                 '<p class="dtext">' + esc(e.text) + '</p>' +
+                 (counted ? '<span class="dcount2">' + n + " / " + e.count + (n >= e.count ? " ✓" : "") + '</span>' : "") +
+                 (e.note ? '<details class="refbox"><summary>التخريج من الكتاب</summary><p>' + esc(e.note) + '</p></details>' : "") +
+               '</div>';
+      }).join("");
+      html += '</div><div class="muted">المصدر: ' + esc(state.duaChSource || "حصن المسلم") + '</div>';
+      view.innerHTML = html;
+      document.getElementById("back2").addEventListener("click", function(){ renderDuas(); });
+      Array.prototype.forEach.call(view.querySelectorAll(".dcard.tap"), function(card){
+        card.addEventListener("click", function(ev){
+          if (ev.target && ev.target.closest && ev.target.closest("details")) return;
+          var key = card.dataset.k;
+          var e = null;
+          ch.entries.forEach(function(x){ if (x.key === key) e = x; });
+          if (!e) return;
+          state.current = { cell: { key: e.key, text: e.text, count: e.count, ref: e.note, fixed: true }, chapter: ch.title };
+          renderDhikr(state.current);
+        });
+      });
+    }).catch(function(){ view.innerHTML = '<div class="card"><p class="q">مش قادر أجيب الباب.</p></div>'; });
   }
 
   function renderAdhkar(){
     setTab("adhkar"); state.screen = "adhkar"; stopPolling(); setProgress(0);
+    state.sec = "adhkar";
     if (!state.adhkar) {
       view.innerHTML = '<div class="spin"></div>';
       api("/api/adhkar", {}).then(function(d){
@@ -673,7 +752,7 @@ export function renderMiniApp() {
     var cells = (current && current.cells) ? current.cells : [];
     cells.forEach(function(c){ state.cellIndex[c.key] = c; });
 
-    var html = '<div class="chips" style="flex-wrap:wrap;justify-content:flex-start;margin-bottom:12px">' +
+    var html = segHtml() + '<div class="chips" style="flex-wrap:wrap;justify-content:flex-start;margin-bottom:12px">' +
       chapters.map(function(ch){
         return '<button class="tchip' + (ch.id === tab ? " on" : "") + '" type="button" data-ch="' + ch.id + '">' +
                esc(ch.tab || ch.title) + '</button>';
@@ -687,31 +766,18 @@ export function renderMiniApp() {
             '</div>';
     html += '<div class="muted">المصدر: ' + esc(state.adhSource || "حصن المسلم") + ' — نص بس، مفيش صوت.</div>';
     view.innerHTML = html;
+    bindSeg();
 
     Array.prototype.forEach.call(view.querySelectorAll(".tchip"), function(b){
       b.addEventListener("click", function(){ state.adhTab = b.dataset.ch; state.current = null; renderAdhkar(); });
     });
+    // الدايرة كلها بتتفتح: النص الكامل + العدّاد
     Array.prototype.forEach.call(view.querySelectorAll(".cell"), function(cell){
-      cell.addEventListener("click", function(ev){
+      cell.addEventListener("click", function(){
         var key = cell.dataset.k;
-        var open = ev.target && ev.target.dataset ? ev.target.dataset.open : null;
-        if (open) {
-          state.current = { cell: state.cellIndex[open], chapter: current ? current.title : "" };
-          renderDhikr(state.current);
-          return;
-        }
-        var before = savedCount(key);
-        var tgt = targetOf(state.cellIndex[key] || { key: key });
-        if (before >= tgt) { buzz(30); return; }
-        state.tasbih.counts[key] = Math.min(tgt, before + 1);
-        buzz((before + 1) % 10 === 0 ? 40 : 12);
-        paintCell(cell, key);
-        api("/api/tasbih", { action: "inc", key: key }).then(function(d){
-          afterCount(d);
-          if (d && d.ok && d.award && d.award.awarded > 0) celebrate(d.award.awarded, d.points);
-          else if (d && d.ok && d.award && d.award.repeat === false && d.award.awarded === 0) celebrate(0, d.points);
-          paintCell(cell, key);
-        }).catch(function(){});
+        state.current = { cell: state.cellIndex[key], chapter: current ? current.title : "" };
+        buzz(10);
+        renderDhikr(state.current);
       });
     });
   }
@@ -736,14 +802,19 @@ export function renderMiniApp() {
         '<p class="dch" style="font-size:16px;line-height:2">' + esc(e.text) + '</p>' +
         '<div class="dial' + (count >= target ? " done" : "") + '" id="dial"><div><b id="tcount">' + count + '</b><span>من ' + target + '</span></div></div>' +
         (count >= target ? '<p class="doneline">خلصت الذكر ✓ — «تصفير العدّاد» لو عايز تعيد</p>' : "") +
-        ('<div class="chips">' + targetChoices(e).map(function(n){
+        (e.fixed ? "" : '<div class="chips">' + targetChoices(e).map(function(n){
           return '<button class="tchip' + (n===target?" on":"") + '" type="button" data-target="' + n + '">' + n + '</button>';
         }).join("") + '</div>') +
         '<button class="ghost2" id="reset" type="button">تصفير العدّاد</button>' +
         (e.ref ? '<details class="refbox"><summary>التخريج من الكتاب</summary><p>' + esc(e.ref) + '</p></details>' : "") +
         '<p class="muted" style="padding-top:8px">العدّاد محفوظ لصاحب البوت، وكل خانة ليها عدّادها.</p>' +
       '</div>';
-    document.getElementById("back").addEventListener("click", function(){ state.current = null; renderAdhkar(); });
+    document.getElementById("back").addEventListener("click", function(){
+      state.current = null;
+      if (state.duaCh && state.screen === "dua") { renderDuaChapter(state.duaCh.id); return; }
+      if (state.sec === "duas") { renderDuas(); return; }
+      renderAdhkar();
+    });
     document.getElementById("dial").addEventListener("click", function(){
       var before = savedCount(e.key);
       if (before >= target) { buzz(30); return; }
@@ -832,8 +903,7 @@ export function renderMiniApp() {
     for (var i = 0; i < PRAYERS.length; i++) {
       var pr = PRAYERS[i];
       var t = pray.times[pr.k];
-      html += '<div class="pp' + (pr.k === nextKey ? " now" : "") + '"><small>' + pr.n +
-              '</small><b>' + esc(fmtClock(t)) + '</b></div>';
+      html += '<span class="' + (pr.k === nextKey ? "now" : "") + '">' + pr.n + " " + esc(fmtClock(t)) + '</span>';
     }
     host.innerHTML = html;
   }
