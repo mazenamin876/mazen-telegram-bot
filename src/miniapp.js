@@ -1,6 +1,7 @@
-// صفحة التطبيق المصغّر: مسابقة + أذكار + عدّاد تسبيح + متصدرين.
-// HTML + CSS + JS بس. مفيش أي صورة أو خط أو سكربت من مكان تالت:
-// بيانات تليجرام بتتقرأ من الـ hash في الرابط، مش من SDK خارجي.
+// صفحة التطبيق المصغّر: مسابقة + أذكار + عدّاد تسبيح + متصدرين حيّين.
+// HTML + CSS + JS بس. مفيش أي صورة أو خط أو سكربت من مكان تالت.
+
+import { SURAH_NAMES } from "./data/surah-names.js";
 
 export function renderMiniApp() {
   return `<!doctype html>
@@ -13,30 +14,47 @@ export function renderMiniApp() {
 <style>
   :root{
     --bg:#0b1020; --card:#1b2244; --card2:#232b52; --ink:#f2f5ff; --muted:#9aa5cc;
-    --gold:#ffc857; --green:#3ddc97; --red:#ff6b6b; --line:rgba(255,255,255,.08);
+    --gold:#ffc857; --green:#3ddc97; --red:#ff6b6b; --violet:#8b5cf6; --line:rgba(255,255,255,.08);
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;color:var(--ink);min-height:100%;
     background:radial-gradient(120% 80% at 50% 0%,#1a2450 0%,var(--bg) 55%,#070a15 100%);
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,Arial,sans-serif}
-  body{padding:14px 14px 96px}
+  body{padding:12px 14px 104px}
   .wrap{max-width:520px;margin:0 auto}
-  .top{display:flex;gap:10px;margin-bottom:12px}
+
+  .top{display:flex;gap:8px;margin-bottom:10px}
   .chip{flex:1;background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);
-    border-radius:16px;padding:10px 12px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700}
+    border-radius:16px;padding:10px 8px;text-align:center;line-height:1.25}
+  .chip b{display:block;font-size:18px;font-weight:800}
   .chip small{color:var(--muted);font-weight:600;font-size:11px}
-  .bar{height:10px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden;margin:0 0 16px}
-  .bar>i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#6a5cff,#3ddc97);
-    transition:width .45s cubic-bezier(.2,.8,.2,1)}
+  .bar{height:8px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden;margin:0 0 14px}
+  .bar>i{display:block;height:100%;width:0;border-radius:99px;
+    background:linear-gradient(90deg,var(--violet),var(--green));transition:width .45s cubic-bezier(.2,.8,.2,1)}
 
   .card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:22px;
-    padding:18px;box-shadow:0 18px 40px -20px rgba(0,0,0,.9);animation:in .28s ease both;margin-bottom:14px}
-  @keyframes in{from{opacity:0;transform:translateY(10px) scale(.99)}to{opacity:1;transform:none}}
+    padding:20px;box-shadow:0 18px 40px -20px rgba(0,0,0,.9);animation:in .28s ease both;margin-bottom:14px}
+  @keyframes in{from{opacity:0;transform:translateY(12px) scale(.99)}to{opacity:1;transform:none}}
+
+  h2.big{font-size:26px;margin:6px 0 8px;text-align:center;line-height:1.4}
+  p.sub{color:var(--muted);text-align:center;font-size:14px;line-height:1.8;margin:0 0 18px}
+
+  .btn{width:100%;border:0;border-radius:18px;padding:17px;font-family:inherit;font-size:17px;font-weight:800;
+    color:#fff;background:linear-gradient(90deg,#6a5cff,#8b5cf6);cursor:pointer;margin-top:10px}
+  .btn:active{transform:scale(.99)}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--muted);font-weight:700;font-size:15px}
+
+  .pick{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:right;
+    background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:18px;padding:18px;color:var(--ink);
+    font-family:inherit;font-size:17px;font-weight:800;cursor:pointer;margin-bottom:12px}
+  .pick small{display:block;color:var(--muted);font-weight:600;font-size:12px;margin-top:4px}
+  .pick em{font-style:normal;color:var(--gold);font-size:14px;font-weight:800}
+
   .qtag{display:inline-block;font-size:12px;color:var(--gold);border:1px solid rgba(255,200,87,.35);
     border-radius:99px;padding:4px 10px;margin-bottom:12px}
-  .q{font-size:19px;line-height:1.7;font-weight:700;margin:0 0 16px;white-space:pre-line}
+  .q{font-size:19px;line-height:1.75;font-weight:700;margin:0 0 16px;white-space:pre-line}
   .opt{width:100%;text-align:right;background:rgba(255,255,255,.04);color:var(--ink);border:1px solid var(--line);
-    border-radius:16px;padding:14px 16px;font-size:16px;font-family:inherit;margin-bottom:10px;cursor:pointer;
+    border-radius:16px;padding:16px;font-size:16px;font-family:inherit;margin-bottom:10px;cursor:pointer;
     transition:transform .12s,background .2s,border-color .2s}
   .opt:active{transform:scale(.985)}
   .opt.right{background:rgba(61,220,151,.14);border-color:rgba(61,220,151,.6);animation:pop .3s}
@@ -46,39 +64,53 @@ export function renderMiniApp() {
   .fb{font-size:15px;line-height:1.8;margin-top:6px}
   .src{display:block;color:var(--muted);font-size:13px;margin-top:8px}
   .gain{color:var(--green);font-weight:800}
-  .next{width:100%;margin-top:14px;background:linear-gradient(90deg,#6a5cff,#8b5cf6);color:#fff;border:0;
-    border-radius:16px;padding:15px;font-size:16px;font-weight:800;font-family:inherit;cursor:pointer}
 
-  .tabs{position:fixed;inset:auto 0 0 0;max-width:520px;margin-inline:auto;display:flex;gap:6px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+  .prog{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:13px;margin-bottom:8px}
+  .prog b{color:var(--ink)}
+
+  .score{font-size:56px;font-weight:800;text-align:center;line-height:1;margin:10px 0 4px;
+    background:linear-gradient(180deg,#fff,#9aa5cc);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .move{text-align:center;font-size:16px;font-weight:700;margin:10px 0 0}
+  .move.up{color:var(--green)} .move.down{color:var(--red)} .move.same{color:var(--muted)}
+
+  .tabs{position:fixed;inset:auto 0 0 0;max-width:520px;margin-inline:auto;display:flex;gap:6px;
+    padding:10px 12px calc(10px + env(safe-area-inset-bottom));
     background:linear-gradient(180deg,rgba(11,16,32,.2),rgba(11,16,32,.96));backdrop-filter:blur(10px)}
   .tab{flex:1;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--muted);border-radius:16px;
     padding:12px 6px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer}
   .tab.on{background:linear-gradient(180deg,var(--card2),var(--card));color:var(--ink);border-color:rgba(255,255,255,.18)}
 
-  .row{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--line)}
-  .row:last-child{border-bottom:0}
-  .rank{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;font-weight:800;font-size:14px;
-    background:rgba(255,255,255,.06);color:var(--muted)}
+  .board{position:relative}
+  .row{display:flex;align-items:center;gap:12px;padding:13px 10px;border-radius:14px;margin-bottom:6px;
+    background:rgba(255,255,255,.03);border:1px solid transparent;will-change:transform}
+  .row.me{background:rgba(106,92,255,.16);border-color:rgba(139,92,246,.5)}
+  .row.moved{animation:glow .9s ease}
+  @keyframes glow{0%{box-shadow:0 0 0 0 rgba(61,220,151,.55)}100%{box-shadow:0 0 0 14px rgba(61,220,151,0)}}
+  .rank{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;font-weight:800;font-size:14px;
+    background:rgba(255,255,255,.06);color:var(--muted);flex:none}
   .rank.g{background:linear-gradient(180deg,#ffd76a,#f0a500);color:#2a1c00}
   .rank.s{background:linear-gradient(180deg,#dfe6f5,#a9b4cc);color:#1a1f2e}
   .rank.b{background:linear-gradient(180deg,#e0a878,#b5764a);color:#2a1608}
-  .who{flex:1;font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .pts{color:var(--gold);font-weight:800}
-  .me{background:rgba(106,92,255,.12);border-radius:14px;padding-inline:8px}
+  .who{flex:1;min-width:0}
+  .who b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .who small{color:var(--muted);font-size:11px}
+  .pts{color:var(--gold);font-weight:800;font-size:16px;flex:none}
+  .live{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;margin-bottom:10px}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 1.6s infinite}
+  @keyframes pulse{50%{opacity:.25}}
 
-  /* عدّاد التسبيح */
-  .dial{width:210px;height:210px;margin:8px auto 14px;border-radius:50%;display:grid;place-items:center;
+  .dial{width:200px;height:200px;margin:8px auto 14px;border-radius:50%;display:grid;place-items:center;
     background:radial-gradient(circle at 50% 35%,#2b3566,#151a33 70%);border:2px solid rgba(255,255,255,.1);
     box-shadow:0 0 0 10px rgba(106,92,255,.07),inset 0 0 40px rgba(0,0,0,.5);cursor:pointer;
-    transition:transform .08s,box-shadow .2s;user-select:none}
-  .dial:active{transform:scale(.97);box-shadow:0 0 0 14px rgba(61,220,151,.12),inset 0 0 40px rgba(0,0,0,.5)}
-  .dial b{font-size:52px;line-height:1;font-weight:800;letter-spacing:-1px}
-  .dial span{display:block;color:var(--muted);font-size:13px;margin-top:8px}
+    transition:transform .08s;user-select:none}
+  .dial:active{transform:scale(.97)}
+  .dial b{font-size:50px;line-height:1;font-weight:800}
+  .dial span{display:block;color:var(--muted);font-size:13px;margin-top:8px;text-align:center}
   .chips{display:flex;gap:8px;justify-content:center;margin:6px 0 4px}
   .tchip{background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--muted);border-radius:12px;
     padding:9px 14px;font-family:inherit;font-weight:700;font-size:14px;cursor:pointer}
   .tchip.on{background:rgba(61,220,151,.14);border-color:rgba(61,220,151,.5);color:var(--ink)}
-  .ghost{width:100%;margin-top:12px;background:transparent;border:1px solid var(--line);color:var(--muted);
+  .ghost2{width:100%;margin-top:12px;background:transparent;border:1px solid var(--line);color:var(--muted);
     border-radius:14px;padding:13px;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer}
 
   .dch{font-size:15px;line-height:1.95;margin:0 0 10px;color:#e6ebff;white-space:pre-line}
@@ -92,8 +124,17 @@ export function renderMiniApp() {
   .chead em{color:var(--muted);font-size:12px;font-style:normal}
   .entry{padding:14px 0;border-bottom:1px solid var(--line)}
   .entry:last-child{border-bottom:0}
-  .muted{color:var(--muted);font-size:14px;text-align:center;padding:22px 0}
-  .spin{width:26px;height:26px;border-radius:50%;border:3px solid rgba(255,255,255,.15);border-top-color:#8b5cf6;
+  .muted{color:var(--muted);font-size:13px;text-align:center;padding:18px 0}
+  .srow{display:flex;justify-content:space-between;align-items:center;padding:14px 6px;border-bottom:1px solid var(--line);cursor:pointer}
+  .srow:last-child{border-bottom:0}
+  .snum{width:34px;height:34px;border-radius:12px;background:rgba(255,255,255,.06);display:grid;place-items:center;
+    font-weight:800;color:var(--muted);flex:none;font-size:13px}
+  .sname{flex:1;font-weight:700;padding-inline:12px;font-size:16px}
+  .sayah{color:var(--muted);font-size:12px;flex:none}
+  .soon{text-align:center;padding:26px 8px}
+  .soon b{display:block;font-size:20px;margin-bottom:8px}
+  .soon span{color:var(--muted);font-size:14px;line-height:1.9}
+  .spin{width:26px;height:26px;border-radius:50%;border:3px solid rgba(255,255,255,.15);border-top-color:var(--violet);
     margin:30px auto;animation:sp .8s linear infinite}
   @keyframes sp{to{transform:rotate(360deg)}}
 </style>
@@ -101,8 +142,10 @@ export function renderMiniApp() {
 <body>
 <div class="wrap">
   <div class="top">
-    <div class="chip">🏆 <span id="points">0</span> <small>نقطة</small></div>
-    <div class="chip">🔥 <span id="streak">0</span> <small>متتالية</small></div>
+    <div class="chip"><b id="points">0</b><small>نقطة</small></div>
+    <div class="chip"><b id="rankTitle">مبتدئ</b><small>رتبتك</small></div>
+    <div class="chip"><b id="rankPos">—</b><small>المركز</small></div>
+    <div class="chip"><b id="streak">0</b><small>أيام متتالية</small></div>
   </div>
   <div class="bar"><i id="prog"></i></div>
   <div id="view"><div class="spin"></div></div>
@@ -111,6 +154,7 @@ export function renderMiniApp() {
 <div class="tabs">
   <button class="tab on" id="tab-play" type="button">🎯 العب</button>
   <button class="tab" id="tab-adhkar" type="button">📿 الأذكار</button>
+  <button class="tab" id="tab-quran" type="button">📖 القرآن</button>
   <button class="tab" id="tab-top" type="button">🏆 المتصدرين</button>
 </div>
 
@@ -134,9 +178,18 @@ export function renderMiniApp() {
 
   var view = document.getElementById("view");
   var elPoints = document.getElementById("points");
+  var elRankT = document.getElementById("rankTitle");
+  var elRankP = document.getElementById("rankPos");
   var elStreak = document.getElementById("streak");
   var elProg = document.getElementById("prog");
-  var state = { q: null, answered: false, tasbih: { count: 0, target: 33 }, adhkar: null, open: {} };
+
+  var ROUND_SIZE = 5;
+  window.__SURAHS__ = ${JSON.stringify(SURAH_NAMES)};
+  var state = {
+    q: null, answered: false, screen: "welcome",
+    round: { level: 0, index: 0, score: 0, correct: 0, startRank: null },
+    tasbih: { count: 0, target: 33 }, adhkar: null, open: {}, topTimer: null, lastOrder: []
+  };
 
   function esc(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
     return {"&":"&amp;","<":"&lt;",">":"&gt;","\\"":"&quot;"}[c]; }); }
@@ -148,23 +201,81 @@ export function renderMiniApp() {
     return fetch(path, { method:"POST", headers:{"content-type":"application/json"},
       body: JSON.stringify(Object.assign({ initData: initData }, body || {})) }).then(function(r){ return r.json(); });
   }
-  function paint(points, streak){
-    elPoints.textContent = points == null ? 0 : points;
-    elStreak.textContent = streak == null ? 0 : streak;
-    elProg.style.width = Math.min(100, ((streak || 0) % 10) * 10) + "%";
+  function paint(d){
+    if (d.points != null) elPoints.textContent = d.points;
+    if (d.rankTitle) elRankT.textContent = d.rankTitle;
+    if (d.rank != null) elRankP.textContent = "#" + d.rank;
+    if (d.streak != null) elStreak.textContent = d.streak;
   }
+  function stopPolling(){ if (state.topTimer) { clearInterval(state.topTimer); state.topTimer = null; } }
   function setTab(id){
-    ["play","adhkar","top"].forEach(function(k){ document.getElementById("tab-"+k).classList.toggle("on", k===id); });
+    ["play","adhkar","quran","top"].forEach(function(k){ document.getElementById("tab-"+k).classList.toggle("on", k===id); });
+    if (id !== "top") stopPolling();
+  }
+  function setProgress(p){ elProg.style.width = Math.max(0, Math.min(100, p)) + "%"; }
+
+  /* ---------- ١) الترحيب ---------- */
+  function screenWelcome(){
+    stopPolling(); setTab("play"); state.screen = "welcome"; setProgress(0);
+    view.innerHTML =
+      '<div class="card">' +
+        '<h2 class="big">جاهز للعب يا بطل؟ 🎯</h2>' +
+        '<p class="sub">خمس أسئلة في الجولة. كل إجابة صح بنقط، والنقط بتجمع لك رتبة ومكان في المتصدرين.<br>الأسئلة من القرآن والسيرة، وكل سؤال بيظهر مصدره بعد الإجابة.</p>' +
+        '<button class="btn" id="start" type="button">يلا نبدأ</button>' +
+        '<button class="btn ghost" id="toTop" type="button">شوف المتصدرين</button>' +
+      '</div>';
+    document.getElementById("start").addEventListener("click", screenPick);
+    document.getElementById("toTop").addEventListener("click", loadTop);
   }
 
-  /* ---------- المسابقة ---------- */
+  /* ---------- ٢) اختيار الصعوبة ---------- */
+  function screenPick(){
+    state.screen = "pick"; setProgress(0);
+    view.innerHTML =
+      '<div class="card">' +
+        '<h2 class="big" style="font-size:21px">اختار مستوى الجولة</h2>' +
+        '<p class="sub">الصعب بنقط أكتر، والسؤال أطول وأدق.</p>' +
+        '<button class="pick" id="easy" type="button"><span>سهل<small>أسئلة قصيرة ومعروفة</small></span><em>١ نقطة</em></button>' +
+        '<button class="pick" id="hard" type="button"><span>صعب<small>آيات وأرقام وتفاصيل</small></span><em>٣ نقط</em></button>' +
+      '</div>';
+    document.getElementById("easy").addEventListener("click", function(){ startRound(1); });
+    document.getElementById("hard").addEventListener("click", function(){ startRound(3); });
+  }
+
+  /* ---------- ٣) الجولة ---------- */
+  function startRound(level){
+    state.round = { level: level, index: 0, score: 0, correct: 0, startRank: null };
+    nextQuestion();
+  }
+
+  function nextQuestion(){
+    state.screen = "round"; buzz(8);
+    view.innerHTML = '<div class="spin"></div>';
+    api("/api/question", { level: state.round.level }).then(function(d){
+      paint(d);
+      if (!d.ok || !d.question) {
+        view.innerHTML = '<div class="card"><p class="q">' + esc(d.error || d.message || "مفيش أسئلة دلوقتي") + '</p>' +
+          '<button class="btn ghost" id="back" type="button">رجوع</button></div>';
+        var b = document.getElementById("back"); if (b) b.addEventListener("click", screenWelcome);
+        return;
+      }
+      if (state.round.index === 0) state.round.startRank = d.rank;
+      state.q = d.question; state.answered = false;
+      renderQuestion(d);
+    }).catch(function(){
+      view.innerHTML = '<div class="card"><p class="q">مش قادر أجيب سؤال. جرّب تاني.</p></div>';
+    });
+  }
+
   function renderQuestion(d){
-    state.q = d.question; state.answered = false;
-    paint(d.points, d.streak);
-    if (!d.question) { view.innerHTML = '<div class="card"><p class="q">' + esc(d.error || d.message || "مفيش أسئلة دلوقتي") + '</p></div>'; return; }
     var q = d.question;
-    var tag = d.isDaily ? "سؤال اليوم" : ["سهل","متوسط","صعب"][q.level - 1];
-    var html = '<div class="card"><div class="qtag">' + esc(tag) + '</div><p class="q">' + esc(q.q) + '</p><div id="opts">';
+    var n = state.round.index + 1;
+    setProgress((state.round.index / ROUND_SIZE) * 100);
+    var tag = d.isDaily ? "سؤال اليوم" : (state.round.level === 3 ? "صعب" : "سهل");
+    var html = '<div class="card">' +
+      '<div class="prog"><span>سؤال <b>' + n + '</b> من ' + ROUND_SIZE + '</span><span>نقطك في الجولة: <b>' + state.round.score + '</b></span></div>' +
+      '<div class="qtag">' + esc(tag) + '</div>' +
+      '<p class="q">' + esc(q.q) + '</p><div id="opts">';
     q.options.forEach(function(opt, i){ html += '<button class="opt" type="button" data-i="' + i + '">' + esc(opt) + '</button>'; });
     html += '</div><div id="fb" class="fb"></div></div>';
     view.innerHTML = html;
@@ -172,6 +283,7 @@ export function renderMiniApp() {
       b.addEventListener("click", function(){ answer(Number(b.dataset.i)); });
     });
   }
+
   function answer(i){
     if (state.answered || !state.q) return;
     state.answered = true; buzz(15);
@@ -182,46 +294,144 @@ export function renderMiniApp() {
       if (!d.ok) { fb.innerHTML = '<span class="src">' + esc(d.error || "حصلت مشكلة") + '</span>'; return; }
       if (d.correct) btns[i].classList.add("right"); else btns[i].classList.add("wrong");
       Array.prototype.forEach.call(btns, function(b, idx){ if (idx === d.answer) b.classList.add("right"); });
-      paint(d.points, d.streak);
+      paint(d);
+      state.round.index += 1;
+      if (d.correct) { state.round.score += d.gain; state.round.correct += 1; buzz(30); }
       var out = '<b>' + (d.correct ? "✅ صح" : "❌ لأ") + '</b>';
       out += d.correct ? ' <span class="gain">+' + d.gain + '</span>' : ' — الإجابة الصح: ' + esc(d.answerText);
       if (d.source) out += '<span class="src">📖 ' + esc(d.source) + '</span>';
       fb.innerHTML = out;
       var next = document.createElement("button");
-      next.className = "next"; next.type = "button"; next.textContent = "السؤال اللي بعده ←";
-      next.addEventListener("click", loadQuestion);
+      next.className = "btn"; next.type = "button";
+      next.textContent = state.round.index >= ROUND_SIZE ? "شوف النتيجة ←" : "السؤال اللي بعده ←";
+      next.addEventListener("click", function(){
+        if (state.round.index >= ROUND_SIZE) screenResult(d); else nextQuestion();
+      });
       fb.appendChild(next);
     }).catch(function(){ document.getElementById("fb").innerHTML = '<span class="src">مش قادر أوصل للسيرفر</span>'; });
   }
-  function loadQuestion(){
-    setTab("play"); view.innerHTML = '<div class="spin"></div>';
-    api("/api/question", {}).then(renderQuestion).catch(function(){
-      view.innerHTML = '<div class="card"><p class="q">مش قادر أجيب سؤال. جرّب تاني.</p></div>';
+
+  /* ---------- ٤) النتيجة ---------- */
+  function screenResult(last){
+    state.screen = "result"; setProgress(100);
+    var start = state.round.startRank, now = last && last.rank;
+    var move = "";
+    if (start != null && now != null) {
+      if (now < start) move = '<p class="move up">⬆️ طلعت من المركز ' + start + ' للمركز ' + now + '</p>';
+      else if (now > start) move = '<p class="move down">⬇️ نزلت من المركز ' + start + ' للمركز ' + now + '</p>';
+      else move = '<p class="move same">لسه في المركز ' + now + '</p>';
+    }
+    var nextRank = last && last.nextRank;
+    view.innerHTML =
+      '<div class="card">' +
+        '<p class="sub" style="margin:0">خلصت الجولة</p>' +
+        '<div class="score">' + state.round.score + '</div>' +
+        '<p class="sub">نقطة في الجولة · ' + state.round.correct + ' من ' + ROUND_SIZE + ' صح</p>' +
+        move +
+        (nextRank ? '<p class="sub" style="margin-top:12px">باقي ' + nextRank.remaining + ' نقطة وتوصل رتبة «' + esc(nextRank.title) + '»</p>' : '') +
+        '<button class="btn" id="again" type="button">جولة تانية</button>' +
+        '<button class="btn ghost" id="toTop2" type="button">شوف المتصدرين</button>' +
+      '</div>';
+    document.getElementById("again").addEventListener("click", screenPick);
+    document.getElementById("toTop2").addEventListener("click", loadTop);
+  }
+
+  /* ---------- ٥) المتصدرين (بيتحدث لوحده) ---------- */
+  function rowHTML(r, i){
+    var cls = i === 0 ? "g" : i === 1 ? "s" : i === 2 ? "b" : "";
+    return '<div class="row' + (r.me ? " me" : "") + '" data-k="' + esc(r.k || r.name) + '">' +
+      '<div class="rank ' + cls + '">' + (i + 1) + '</div>' +
+      '<div class="who"><b>' + esc(r.name || "لاعب") + (r.me ? " (إنت)" : "") + '</b><small>' + esc(r.rankTitle || "") + '</small></div>' +
+      '<div class="pts">' + r.points + '</div></div>';
+  }
+
+  function drawTop(d, animate){
+    var prev = state.lastOrder;
+    var rows = d.rows || [];
+    var order = rows.map(function(r){ return String(r.k || r.name); });
+    var moved = order.some(function(k, i){ return prev[i] !== k; });
+    view.innerHTML =
+      '<div class="card"><div class="live"><span class="dot"></span> بيتحدث لوحده · الترتيب الأسبوعي</div>' +
+      '<div class="board" id="board">' + (rows.length ? rows.map(rowHTML).join("") : '<p class="muted">مفيش حد لسه. العب وكون الأول 🎯</p>') + '</div>' +
+      (d.rank ? '<p class="sub" style="margin-top:14px">مكانك الحالي: المركز ' + d.rank + ' · ' + esc(d.rankTitle || "") + '</p>' : '') +
+      '</div>';
+    state.lastOrder = order;
+    if (animate && moved) {
+      var nodes = view.querySelectorAll(".row");
+      Array.prototype.forEach.call(nodes, function(n){
+        n.classList.add("moved");
+        n.style.animation = "in .45s ease both";
+      });
+    }
+  }
+
+  function refreshTop(animate){
+    if (state.screen !== "top") return;
+    if (document.hidden) return;
+    api("/api/top", {}).then(function(d){
+      if (state.screen !== "top") return;
+      paint(d);
+      drawTop(d, animate);
+    }).catch(function(){});
+  }
+
+  function loadTop(){
+    setTab("top"); state.screen = "top";
+    view.innerHTML = '<div class="spin"></div>';
+    api("/api/top", {}).then(function(d){
+      paint(d); drawTop(d, false);
+      stopPolling();
+      state.topTimer = setInterval(function(){ refreshTop(true); }, 8000);
+    }).catch(function(){ view.innerHTML = '<div class="card"><p class="q">مش قادر أجيب المتصدرين.</p></div>'; });
+  }
+
+  /* ---------- ٥.٥) القرآن: الشاشات والتنقّل بس ---------- */
+  // النص لسه مش مربوط. مفيش أي طلب شبكة هنا ومفيش آية مكتوبة في الكود.
+  var SURAHS = window.__SURAHS__ || [];
+
+  function loadQuran(){
+    setTab("quran"); state.screen = "quran"; stopPolling(); setProgress(0);
+    var html = '<div class="card"><div class="qtag">المصحف</div>' +
+      '<p class="q" style="font-size:17px;margin-bottom:10px">اختار سورة</p>';
+    SURAHS.forEach(function(s){
+      html += '<div class="srow" data-n="' + s.n + '"><div class="snum">' + s.n + '</div>' +
+              '<div class="sname">' + esc(s.name) + '</div><div class="sayah">' + s.ayahs + ' آية</div></div>';
+    });
+    html += '</div>';
+    view.innerHTML = html;
+    Array.prototype.forEach.call(view.querySelectorAll(".srow"), function(row){
+      row.addEventListener("click", function(){ openSurah(Number(row.dataset.n)); });
     });
   }
 
-  /* ---------- الأذكار والتسبيح ---------- */
+  function openSurah(n){
+    setTab("quran"); state.screen = "quran";
+    var surah = null;
+    for (var i = 0; i < SURAHS.length; i++) if (SURAHS[i].n === n) surah = SURAHS[i];
+    view.innerHTML = '<div class="card"><div class="qtag">' + esc(surah ? surah.name : "سورة") + '</div>' +
+      '<div class="soon"><b>قيد التجهيز</b><span>النص هيتحمّل من المصدر اللي اتختار، وما هيظهرش هنا غير لما يتم ربطه.</span></div>' +
+      '<button class="btn ghost" id="backq" type="button">رجوع للسور</button></div>';
+    document.getElementById("backq").addEventListener("click", loadQuran);
+  }
+
+  /* ---------- ٦) الأذكار والتسبيح ---------- */
   function renderAdhkar(){
-    setTab("adhkar");
+    setTab("adhkar"); state.screen = "adhkar"; stopPolling(); setProgress(0);
     var t = state.tasbih;
     var html = '<div class="card">' +
       '<div class="dial" id="dial"><div><b id="tcount">' + t.count + '</b><span>من ' + t.target + '</span></div></div>' +
       '<div class="chips">' + [33,99,100,1000].map(function(n){
         return '<button class="tchip' + (n===t.target?" on":"") + '" type="button" data-target="' + n + '">' + n + '</button>';
       }).join("") + '</div>' +
-      '<button class="ghost" id="reset" type="button">تصفير العدّاد</button></div>';
+      '<button class="ghost2" id="reset" type="button">تصفير العدّاد</button></div>';
 
     if (!state.adhkar) {
       html += '<div class="spin"></div>';
-      view.innerHTML = html;
-      bindDial();
-      api("/api/adhkar", {}).then(function(d){
-        state.adhkar = d.chapters || [];
-        renderAdhkar();
-      }).catch(function(){ state.adhkar = []; renderAdhkar(); });
+      view.innerHTML = html; bindDial();
+      api("/api/adhkar", {}).then(function(d){ state.adhkar = d.chapters || []; renderAdhkar(); })
+        .catch(function(){ state.adhkar = []; renderAdhkar(); });
       return;
     }
-
     state.adhkar.forEach(function(ch){
       var open = !!state.open[ch.id];
       html += '<div class="card"><div class="chead" data-ch="' + ch.id + '"><h3>' + esc(ch.title) + '</h3>' +
@@ -238,9 +448,8 @@ export function renderMiniApp() {
       }
       html += '</div>';
     });
-    html += '<div class="muted">المصدر: ' + esc("حصن المسلم") + ' — نص بس، مفيش صوت.</div>';
-    view.innerHTML = html;
-    bindDial();
+    html += '<div class="muted">المصدر: حصن المسلم — نص بس، مفيش صوت.</div>';
+    view.innerHTML = html; bindDial();
     Array.prototype.forEach.call(view.querySelectorAll(".chead"), function(h){
       h.addEventListener("click", function(){ var id = h.dataset.ch; state.open[id] = !state.open[id]; renderAdhkar(); });
     });
@@ -256,55 +465,41 @@ export function renderMiniApp() {
   function bindDial(){
     var dial = document.getElementById("dial");
     if (dial) dial.addEventListener("click", function(){
-      buzz(12);
-      state.tasbih.count += 1;
+      buzz(12); state.tasbih.count += 1;
       var el = document.getElementById("tcount");
       if (el) el.textContent = state.tasbih.count;
       if (state.tasbih.count % 10 === 0) buzz(40);
       api("/api/tasbih", { action: "inc", target: state.tasbih.target }).then(function(d){
-        if (d.ok) { state.tasbih.count = d.count; state.tasbih.target = d.target;
+        if (d.ok) { state.tasbih = { count: d.count, target: d.target };
           var e2 = document.getElementById("tcount"); if (e2) e2.textContent = d.count; }
       }).catch(function(){});
     });
     Array.prototype.forEach.call(view.querySelectorAll(".tchip"), function(b){
       b.addEventListener("click", function(){
         state.tasbih.target = Number(b.dataset.target); buzz(8);
-        api("/api/tasbih", { action: "state", target: state.tasbih.target }).then(function(d){
-          if (d.ok) { state.tasbih.target = d.target; renderAdhkar(); }
-        }).catch(function(){ renderAdhkar(); });
+        api("/api/tasbih", { action: "state", target: state.tasbih.target })
+          .then(function(d){ if (d.ok) state.tasbih.target = d.target; renderAdhkar(); })
+          .catch(function(){ renderAdhkar(); });
       });
     });
     var r = document.getElementById("reset");
     if (r) r.addEventListener("click", function(){
       state.tasbih.count = 0; buzz(25);
-      api("/api/tasbih", { action: "reset" }).then(function(d){ if (d.ok) state.tasbih.count = d.count; renderAdhkar(); })
+      api("/api/tasbih", { action: "reset" })
+        .then(function(d){ if (d.ok) state.tasbih.count = d.count; renderAdhkar(); })
         .catch(function(){ renderAdhkar(); });
     });
   }
 
-  /* ---------- المتصدرين ---------- */
-  function loadTop(){
-    setTab("top"); view.innerHTML = '<div class="spin"></div>';
-    api("/api/top", {}).then(function(d){
-      paint(d.points, d.streak);
-      if (!d.ok) { view.innerHTML = '<div class="card"><p class="q">' + esc(d.error || "حصلت مشكلة") + '</p></div>'; return; }
-      if (!d.rows || !d.rows.length) { view.innerHTML = '<div class="card"><p class="q">مفيش حد على المتصدرين لسه. العب وكون الأول 🎯</p></div>'; return; }
-      var html = '<div class="card">';
-      d.rows.forEach(function(r, i){
-        var cls = i === 0 ? "g" : i === 1 ? "s" : i === 2 ? "b" : "";
-        html += '<div class="row' + (r.me ? " me" : "") + '"><div class="rank ' + cls + '">' + (i + 1) + '</div>' +
-                '<div class="who">' + esc(r.name || "مستخدم") + '</div><div class="pts">' + r.points + '</div></div>';
-      });
-      view.innerHTML = html + '</div>';
-    }).catch(function(){ view.innerHTML = '<div class="card"><p class="q">مش قادر أجيب المتصدرين.</p></div>'; });
-  }
-
-  document.getElementById("tab-play").addEventListener("click", loadQuestion);
+  document.getElementById("tab-play").addEventListener("click", screenWelcome);
   document.getElementById("tab-adhkar").addEventListener("click", renderAdhkar);
+  document.getElementById("tab-quran").addEventListener("click", loadQuran);
   document.getElementById("tab-top").addEventListener("click", loadTop);
+  document.addEventListener("visibilitychange", function(){ if (document.hidden) stopPolling(); });
 
   api("/api/tasbih", { action: "state" }).then(function(d){ if (d.ok) state.tasbih = { count: d.count, target: d.target }; }).catch(function(){});
-  loadQuestion();
+  api("/api/top", {}).then(paint).catch(function(){});
+  screenWelcome();
 })();
 </script>
 </body>

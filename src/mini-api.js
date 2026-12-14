@@ -3,11 +3,31 @@
 
 import { getJSON, putJSON, getNum } from "./store.js";
 import { cairoDate } from "./time.js";
-import { dailyQuestion, byId, pointsFor, visibleBank, getWeekly, leaderboard } from "./features/quiz.js";
+import { dailyQuestion, byId, pointsFor, visibleBank, getWeekly, leaderboard, rankOf } from "./features/quiz.js";
 import { ADHKAR } from "./data/adhkar.js";
 import { ADHKAR_ORDER } from "./features/adhkar.js";
 
 const DAY_TTL = 60 * 60 * 48;
+
+// الرُتب بتطلع بالنقط. مفيش أي جايزة مالية، رتبة واسم بس.
+export const RANKS = [
+  { min: 0, title: "مبتدئ" },
+  { min: 10, title: "طالب" },
+  { min: 25, title: "حافظ" },
+  { min: 50, title: "متقن" },
+  { min: 100, title: "عَلَم" },
+];
+
+export function rankTitle(points) {
+  let t = RANKS[0].title;
+  for (const r of RANKS) if (points >= r.min) t = r.title;
+  return t;
+}
+
+export function nextRank(points) {
+  const n = RANKS.find((r) => r.min > points);
+  return n ? { title: n.title, remaining: n.min - points } : null;
+}
 const WEEK_TTL = 60 * 60 * 24 * 14;
 
 function hex(buf) {
@@ -50,6 +70,28 @@ export async function verifyInitData(initData, botToken, maxAgeSec = 86400) {
   return { ok: true, user, authDate };
 }
 
+// كاش قصير للمتصدرين جوه الـ Worker نفسه: الاستطلاع كل شوية ما يستهلكش KV.
+let lbCache = { week: "", at: 0, rows: [] };
+const LB_TTL_MS = 10000;
+
+function shortKey(uid) {
+  let h = 2166136261;
+  const str = String(uid);
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(36);
+}
+
+async function topRows(store, week, limit = 20) {
+  const now = Date.now();
+  if (lbCache.week === week && now - lbCache.at < LB_TTL_MS) return lbCache.rows;
+  const rows = await leaderboard(store, week, limit);
+  lbCache = { week, at: now, rows };
+  return rows;
+}
+
 async function streakOf(store, week, uid) {
   const row = await getJSON(store, `lb:${week}:${uid}`, null);
   return row && row.streak ? row.streak : 0;
@@ -62,15 +104,13 @@ async function award(store, week, uid, name, correct, points, today) {
   if (correct) {
     row.correct += 1;
     row.points += points;
-    if (row.lastDay === today) {
-      // نفس اليوم: المتتالية ثابتة
-    } else {
-      const y = new Date(today + "T00:00:00Z");
-      y.setUTCDate(y.getUTCDate() - 1);
-      const yesterday = y.toISOString().slice(0, 10);
-      row.streak = row.lastDay === yesterday ? (row.streak || 0) + 1 : 1;
-      row.lastDay = today;
-    }
+  }
+  if (row.lastDay !== today) {
+    const y = new Date(today + "T00:00:00Z");
+    y.setUTCDate(y.getUTCDate() - 1);
+    const yesterday = y.toISOString().slice(0, 10);
+    row.streak = row.lastDay === yesterday ? (row.streak || 0) + 1 : 1;
+    row.lastDay = today;
   }
   await putJSON(store, `lb:${week}:${uid}`, row, WEEK_TTL);
   return row;
@@ -115,23 +155,32 @@ export async function handleMiniApi(env, cfg, store, path, body) {
   const row = await getWeekly(store, today.week, uid);
 
   if (path === "/api/question") {
-    const dayState = await getJSON(store, `qz:${today.date}:${uid}`, { answers: 0, ids: [], daily: "" });
+    const dayState = await getJSON(store, `qz:${today.date}:${uid}`, { answers: 0, ids: [], daily: "", served: [] });
+    const level = Number(body.level || 0);
     let q = null;
     let isDaily = false;
-    if (!dayState.daily) {
+    if (!level && !dayState.daily) {
       q = dailyQuestion(cfg, today.date);
       isDaily = !!q;
     }
     if (!q) {
       const bank = visibleBank(cfg);
-      const pool = bank.filter((x) => !dayState.ids.includes(x.id));
-      q = pool.length ? pool[Math.floor(Math.random() * pool.length)] : bank[Math.floor(Math.random() * bank.length)] || null;
+      const pool = bank.filter((x) => !dayState.ids.includes(x.id) && (!level || x.level === level));
+      const fallback = bank.filter((x) => !dayState.ids.includes(x.id));
+      const list = pool.length ? pool : fallback.length ? fallback : bank;
+      q = list[Math.floor(Math.random() * list.length)] || null;
     }
     if (!q) return { ok: true, points: row.points, streak: row.streak || 0, question: null, message: "مفيش أسئلة جاهزة." };
+    dayState.served = [...new Set([...(dayState.served || []), q.id])].slice(-60);
+    await putJSON(store, `qz:${today.date}:${uid}`, dayState, DAY_TTL);
+    const rank = await rankOf(store, today.week, uid);
     return {
       ok: true,
       points: row.points,
       streak: row.streak || 0,
+      rankTitle: rankTitle(row.points),
+      nextRank: nextRank(row.points),
+      rank: rank ? rank.rank : null,
       isDaily,
       question: { id: q.id, level: q.level, q: q.q, options: q.options },
     };
@@ -141,8 +190,11 @@ export async function handleMiniApi(env, cfg, store, path, body) {
     const q = byId(cfg, String(body.qid || ""));
     if (!q) return { ok: false, error: "سؤال مش معروف" };
     const key = `qz:${today.date}:${uid}`;
-    const state = await getJSON(store, key, { answers: 0, ids: [], daily: "" });
+    const state = await getJSON(store, key, { answers: 0, ids: [], daily: "", served: [] });
     if (state.ids.includes(q.id)) return { ok: false, error: "جاوبت السؤال ده خلاص" };
+    if (Array.isArray(state.served) && state.served.length && !state.served.includes(q.id)) {
+      return { ok: false, error: "السؤال ده مش من ضمن اللي اتعرض عليك" };
+    }
     if (state.answers >= cfg.limits.quizAnswersPerDay) return { ok: false, error: `جاوبت ${cfg.limits.quizAnswersPerDay} سؤال النهاردة، كمّل بكرة` };
 
     const global = await getNum(store, `gq:${today.date}`);
@@ -160,6 +212,7 @@ export async function handleMiniApi(env, cfg, store, path, body) {
     await store.put(`gq:${today.date}`, String(global + 1), DAY_TTL);
 
     const updated = await award(store, today.week, uid, name, correct, gain, today.date);
+    const rank = await rankOf(store, today.week, uid);
     return {
       ok: true,
       correct,
@@ -169,6 +222,11 @@ export async function handleMiniApi(env, cfg, store, path, body) {
       gain: correct ? gain : 0,
       points: updated.points,
       streak: updated.streak || 0,
+      rankTitle: rankTitle(updated.points),
+      nextRank: nextRank(updated.points),
+      rank: rank ? rank.rank : null,
+      answersToday: state.answers,
+      answersCap: cfg.limits.quizAnswersPerDay,
     };
   }
 
@@ -191,12 +249,22 @@ export async function handleMiniApi(env, cfg, store, path, body) {
   }
 
   if (path === "/api/top") {
-    const rows = await leaderboard(store, today.week, 10);
+    const rows = await topRows(store, today.week, 20);
+    const mine = await rankOf(store, today.week, uid);
     return {
       ok: true,
       points: row.points,
       streak: row.streak || 0,
-      rows: rows.map((r) => ({ name: r.name, points: r.points, me: r.uid === uid })),
+      rankTitle: rankTitle(row.points),
+      rank: mine ? mine.rank : null,
+      players: rows.length,
+      rows: rows.map((r) => ({
+        k: shortKey(r.uid),
+        name: r.name,
+        points: r.points,
+        me: r.uid === uid,
+        rankTitle: rankTitle(r.points),
+      })),
     };
   }
 
