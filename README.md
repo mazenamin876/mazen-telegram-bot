@@ -72,9 +72,19 @@ Secrets (`wrangler secret put`): `TELEGRAM_TOKEN`, `GEMINI_API_KEY` / `GROQ_API_
 ## Tests
 
 ```bash
-npm test          # 20 scenarios, no network, no token
+npm test          # 24 scenarios, no network, no token
 npm run local     # HTTP server that prints bot output instead of sending
 ```
+
+Verified so far:
+
+- `npm test`: 24/24 scenarios against the real handler with a stubbed network.
+- `wrangler deploy --dry-run`: bundles for the Workers runtime, 143 KiB (24.7 KiB gzipped).
+- `wrangler dev --local`: the Worker runs in workerd; `GET /` and `POST /webhook` answer.
+- `test/kvcheck.js` in workerd: KV put/get with TTL, JSON round-trip with Arabic, prefix list, delete.
+- Prayer times fetched live from AlAdhan during a local HTTP run.
+
+Not verified: a real Telegram round trip and real model output, both waiting on credentials.
 
 ## License
 
