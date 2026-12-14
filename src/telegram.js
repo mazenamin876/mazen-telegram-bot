@@ -55,6 +55,10 @@ export function telegram(env) {
         drop_pending_updates: true,
         ...(secret ? { secret_token: secret } : {}),
       }),
+    setChatMenuButton: (appUrl) =>
+      call("setChatMenuButton", {
+        menu_button: { type: "web_app", text: "العب 🎮", web_app: { url: appUrl } },
+      }),
     fileUrl: (filePath) => `https://api.telegram.org/file/bot${token}/${filePath}`,
   };
 }

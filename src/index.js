@@ -9,6 +9,8 @@ import { fetchTimings, renderPrayer } from "./features/prayer.js";
 import { chapterMenuRows, renderChapter } from "./features/adhkar.js";
 import { runModelFeature } from "./features/model.js";
 import { chat } from "./providers/index.js";
+import { renderMiniApp } from "./miniapp.js";
+import { handleMiniApi } from "./mini-api.js";
 import {
   dailyQuestion,
   byId,
@@ -54,8 +56,10 @@ function cvKeyboard() {
   ];
 }
 
-function quizKeyboard() {
-  return [
+function quizKeyboard(appUrl) {
+  const rows = [];
+  if (appUrl) rows.push([{ text: "🎮 العب في التطبيق", web_app: { url: appUrl } }]);
+  return rows.concat([
     [{ text: "سؤال اليوم", callback_data: "q:daily" }],
     [
       { text: "سهل", callback_data: "q:lvl:1" },
@@ -63,7 +67,7 @@ function quizKeyboard() {
       { text: "صعب", callback_data: "q:lvl:3" },
     ],
     [{ text: "🏆 المتصدرين", callback_data: "top" }, { text: "رجوع", callback_data: "menu" }],
-  ];
+  ]);
 }
 
 // ---------------- أدوات ----------------
@@ -179,9 +183,9 @@ async function showTop(store, tg, chatId, uid) {
 
 // ---------------- المسابقة ----------------
 
-async function sendQuizMenu(tg, chatId) {
+async function sendQuizMenu(tg, chatId, appUrl) {
   await tg.sendMessage(chatId, `${C.quizIntro}\n\n${C.quizMenu}`, {
-    reply_markup: { inline_keyboard: quizKeyboard() },
+    reply_markup: { inline_keyboard: quizKeyboard(appUrl) },
   });
 }
 
@@ -275,7 +279,7 @@ async function onMessage(env, cfg, store, tg, msg) {
     if (cmd === "start" || cmd === "help" || cmd === "menu") return sendMenu(tg, chatId, name);
     if (cmd === "prayer") return showPrayer(cfg, store, tg, chatId, uid);
     if (cmd === "top") return showTop(store, tg, chatId, uid);
-    if (cmd === "quiz") return sendQuizMenu(tg, chatId);
+    if (cmd === "quiz") return sendQuizMenu(tg, chatId, `${env.APP_ORIGIN || ""}/app`);
   }
 
   const mode = await store.get(`s:${uid}`);
@@ -343,7 +347,7 @@ async function onCallback(env, cfg, store, tg, cq) {
     return showPrayer(cfg, store, tg, chatId, uid);
   }
 
-  if (data === "quiz") return sendQuizMenu(tg, chatId);
+  if (data === "quiz") return sendQuizMenu(tg, chatId, `${env.APP_ORIGIN || ""}/app`);
   if (data === "q:daily") return sendDaily(cfg, store, tg, chatId, uid);
   if (data.startsWith("q:lvl:")) return sendLevel(cfg, tg, chatId, Number(data.slice(6)));
   if (data.startsWith("q:ans:")) {
@@ -371,12 +375,24 @@ export default {
         try {
           const tg = telegram(env);
           await tg.setWebhook(`${url.origin}/webhook`, cfg.webhookSecret);
-          return new Response(`webhook set: ${url.origin}/webhook`);
+          let menu = "menu button not set";
+          try {
+            await tg.setChatMenuButton(`${url.origin}/app`);
+            menu = "menu button set to " + url.origin + "/app";
+          } catch (e) {
+            menu = "menu button error: " + e.message;
+          }
+          return new Response(`webhook set: ${url.origin}/webhook\n${menu}`);
         } catch (err) {
           return new Response("error: " + err.message, { status: 500 });
         }
       }
       // فحص سريع: المخزن والموديل شغالين ولا لأ. بيرجع JSON.
+      if (url.pathname === "/app") {
+        return new Response(renderMiniApp(), {
+          headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" },
+        });
+      }
       if (url.pathname === "/admin/selftest") {
         if (cfg.webhookSecret && request.headers.get("x-telegram-bot-api-secret-token") !== cfg.webhookSecret) {
           return new Response("forbidden", { status: 403 });
@@ -401,8 +417,27 @@ export default {
 
     if (request.method !== "POST") return new Response("method not allowed", { status: 405 });
 
-    if (cfg.webhookSecret && request.headers.get("x-telegram-bot-api-secret-token") !== cfg.webhookSecret) {
+    // /api/* بتحمي نفسها بتوقيع initData، فمش محتاجة سر الويبهوك
+    if (
+      cfg.webhookSecret &&
+      !url.pathname.startsWith("/api/") &&
+      request.headers.get("x-telegram-bot-api-secret-token") !== cfg.webhookSecret
+    ) {
       return new Response("forbidden", { status: 403 });
+    }
+
+    if (url.pathname.startsWith("/api/")) {
+      let body = {};
+      try {
+        body = await request.json();
+      } catch {
+        body = {};
+      }
+      const store = createStore(env);
+      const result = await handleMiniApi(env, cfg, store, url.pathname, body);
+      return new Response(JSON.stringify(result), {
+        headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+      });
     }
 
     let update = null;
