@@ -10,21 +10,24 @@
 //
 // كل سؤال 4 اختيارات، والإجابة الصح واحدة بس.
 
-export const QUIZ = [
+import { QURAN_BANK } from "./quiz-quran.js";
+
+// الأسئلة المكتوبة يدويًا (سيرة وفقه متفق عليه وأساسيات).
+const CURATED = [
   // ---------- سهل ----------
   {
-    id: "q001", level: 1, cat: "fiqh", status: "unreviewed", sourceType: "hadith",
+    id: "q001", level: 1, cat: "fiqh", status: "unreviewed", sourceType: "consensus",
     q: "كم عدد أركان الإسلام؟",
     options: ["ثلاثة", "أربعة", "خمسة", "سبعة"],
     answer: 2,
-    source: "حديث «بُني الإسلام على خمس» — رواه البخاري ومسلم",
+    source: "متفق عليه بين المسلمين: أركان الإسلام خمسة",
   },
   {
-    id: "q002", level: 1, cat: "fiqh", status: "unreviewed", sourceType: "hadith",
+    id: "q002", level: 1, cat: "fiqh", status: "unreviewed", sourceType: "consensus",
     q: "كم عدد الصلوات المفروضة في اليوم والليلة؟",
     options: ["ثلاث", "خمس", "ست", "سبع"],
     answer: 1,
-    source: "فرض الصلوات الخمس ليلة الإسراء والمعراج — متفق عليه",
+    source: "متفق عليه بين المسلمين: الصلوات المفروضة خمس",
   },
   {
     id: "q003", level: 1, cat: "quran", status: "unreviewed", sourceType: "ayah",
@@ -113,7 +116,7 @@ export const QUIZ = [
     source: "السيرة النبوية — لقّبه النبي ﷺ بهذا اللقب",
   },
   {
-    id: "q015", level: 2, cat: "quran", status: "unreviewed", sourceType: "mushaf",
+    id: "q015", level: 2, cat: "mushaf", status: "unreviewed", sourceType: "mushaf",
     q: "كم عدد أجزاء القرآن الكريم؟",
     options: ["20", "30", "40", "60"],
     answer: 1,
@@ -177,13 +180,7 @@ export const QUIZ = [
     answer: 0,
     source: "سورة يوسف",
   },
-  {
-    id: "q024", level: 3, cat: "quran", status: "unreviewed", sourceType: "hadith",
-    q: "من الصحابي الذي كُلّف بجمع القرآن في خلافة أبي بكر؟",
-    options: ["زيد بن ثابت", "أُبي بن كعب", "ابن مسعود", "معاذ بن جبل"],
-    answer: 0,
-    source: "صحيح البخاري — باب جمع القرآن",
-  },
+
   {
     id: "q025", level: 3, cat: "quran", status: "unreviewed", sourceType: "ayah",
     q: "ما أول ما نزل من القرآن؟",
@@ -199,3 +196,6 @@ export const QUIZ = [
     source: "السيرة النبوية — غزوة الخندق في السنة الخامسة للهجرة",
   },
 ];
+
+// بنك القرآن المولّد (٣٣١ سؤال) + المكتوب يدويًا (٢٦ سؤال).
+export const QUIZ = [...CURATED, ...QURAN_BANK];

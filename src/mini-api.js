@@ -3,7 +3,9 @@
 
 import { getJSON, putJSON, getNum } from "./store.js";
 import { cairoDate } from "./time.js";
-import { dailyQuestion, byId, randomForLevel, pointsFor, visibleBank, getWeekly, leaderboard } from "./features/quiz.js";
+import { dailyQuestion, byId, pointsFor, visibleBank, getWeekly, leaderboard } from "./features/quiz.js";
+import { ADHKAR } from "./data/adhkar.js";
+import { ADHKAR_ORDER } from "./features/adhkar.js";
 
 const DAY_TTL = 60 * 60 * 48;
 const WEEK_TTL = 60 * 60 * 24 * 14;
@@ -74,6 +76,35 @@ async function award(store, week, uid, name, correct, points, today) {
   return row;
 }
 
+// تقدير عدد التكرار من نص الذكر نفسه (حصن المسلم بيقول "ثلاثاً" و"سبعاً"...)
+function countFor(text) {
+  const t = String(text || "");
+  if (/أربع(اً|ا|ة)?\s*وثلاثين|أربعاً وثلاثين/.test(t)) return 34;
+  if (/ثلاث(اً|ا)?\s*وثلاثين|ثلاثاً وثلاثين/.test(t)) return 33;
+  if (/مائة|مئة/.test(t)) return 100;
+  if (/سبع(اً|ا| مرات)/.test(t)) return 7;
+  if (/عشر(ة)? مرات|عشر مرات/.test(t)) return 10;
+  if (/ثلاث(اً|ا)?( مرات)?\b|ثلاث مرات/.test(t)) return 3;
+  if (/مرتين|مرّتين/.test(t)) return 2;
+  return 1;
+}
+
+function adhkarPayload() {
+  return {
+    ok: true,
+    chapters: ADHKAR_ORDER.map((id) => {
+      const ch = ADHKAR.chapters[id];
+      if (!ch) return null;
+      return {
+        id,
+        title: ch.title,
+        entries: ch.entries.map((e) => ({ text: e.text, count: countFor(e.text) })),
+      };
+    }).filter(Boolean),
+    source: ADHKAR.source,
+  };
+}
+
 export async function handleMiniApi(env, cfg, store, path, body) {
   const tgUser = await verifyInitData(body.initData, env.TELEGRAM_TOKEN);
   if (!tgUser.ok) return { ok: false, error: tgUser.error };
@@ -139,6 +170,24 @@ export async function handleMiniApi(env, cfg, store, path, body) {
       points: updated.points,
       streak: updated.streak || 0,
     };
+  }
+
+  if (path === "/api/adhkar") {
+    return adhkarPayload();
+  }
+
+  if (path === "/api/tasbih") {
+    const key = `tb:${uid}`;
+    const cur = (await getJSON(store, key, { count: 0, target: 33 })) || { count: 0, target: 33 };
+    const action = String(body.action || "state");
+    if (action === "inc") {
+      cur.count = Math.max(0, Number(cur.count || 0) + 1);
+    } else if (action === "reset") {
+      cur.count = 0;
+    }
+    if (body.target && [33, 99, 100, 1000].includes(Number(body.target))) cur.target = Number(body.target);
+    if (action !== "state") await putJSON(store, key, cur, 60 * 60 * 24 * 365);
+    return { ok: true, count: cur.count, target: cur.target };
   }
 
   if (path === "/api/top") {

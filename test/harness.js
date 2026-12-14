@@ -347,5 +347,104 @@ await scenario("كل أزرار المسابقة أقل من حد تليجرام
   assert(QUIZ.every((q) => q.source && q.status), "سؤال من غير مصدر أو حالة");
 });
 
+// ---------------- التطبيق المصغّر ----------------
+
+import { createHmac } from "node:crypto";
+
+function signInit(userId, token, overrides = {}) {
+  const params = new URLSearchParams();
+  params.set("auth_date", String(Math.floor(Date.now() / 1000)));
+  params.set("query_id", "AAH_test");
+  params.set("user", JSON.stringify({ id: userId, first_name: "مازن" }));
+  for (const [k, v] of Object.entries(overrides)) params.set(k, v);
+  const dcs = [...params.entries()].map(([k, v]) => `${k}=${v}`).sort().join("\n");
+  const secret = createHmac("sha256", "WebAppData").update(token).digest();
+  const hash = createHmac("sha256", secret).update(dcs).digest("hex");
+  params.set("hash", hash);
+  return params.toString();
+}
+
+async function apiPost(env, path, body) {
+  const res = await worker.fetch(
+    new Request(`https://bot.example${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+    env,
+    {}
+  );
+  return await res.json();
+}
+
+await scenario("صفحة التطبيق المصغّر بتفتح وفيها كل التابات", async ({ env }) => {
+  const res = await worker.fetch(new Request("https://bot.example/app"), env, {});
+  assert(res.status === 200, "status مش 200");
+  const html = await res.text();
+  for (const word of ["الأذكار", "المتصدرين", "tgWebAppData"]) {
+    assert(html.includes(word), "ناقص: " + word);
+  }
+  assert(html.includes('dir="rtl"'), "مش RTL");
+});
+
+await scenario("API بترفض توقيع مزيّف", async ({ env }) => {
+  const bad = await apiPost(env, "/api/question", { initData: "user=%7B%22id%22%3A1%7D&hash=deadbeef" });
+  assert(bad.ok === false, "قبل توقيع غلط");
+  const none = await apiPost(env, "/api/question", {});
+  assert(none.ok === false, "قبل طلب من غير بيانات");
+});
+
+await scenario("API بتقبل توقيع صحيح وبتدي سؤال", async ({ env }) => {
+  const initData = signInit(424242, env.TELEGRAM_TOKEN);
+  const q = await apiPost(env, "/api/question", { initData });
+  assert(q.ok === true, "الطلب فشل: " + JSON.stringify(q));
+  assert(q.question && q.question.options.length === 4, "السؤال مش كامل");
+});
+
+await scenario("الإجابة بتمنح نقط والمتصدرين بيظهر فيها", async ({ env }) => {
+  const initData = signInit(424243, env.TELEGRAM_TOKEN);
+  const q = await apiPost(env, "/api/question", { initData });
+  const { byId } = await import("../src/features/quiz.js");
+  const question = byId(loadConfig(env), q.question.id);
+  const a = await apiPost(env, "/api/answer", { initData, qid: q.question.id, choice: question.answer });
+  assert(a.ok && a.correct, "الإجابة الصح ما اتحسبتش: " + JSON.stringify(a));
+  assert(a.points >= 1, "مفيش نقط");
+  const again = await apiPost(env, "/api/answer", { initData, qid: q.question.id, choice: question.answer });
+  assert(again.ok === false, "سمح بتكرار نفس السؤال");
+  const top = await apiPost(env, "/api/top", { initData });
+  assert(top.ok && top.rows.some((r) => r.me), "المستخدم مش في المتصدرين");
+});
+
+await scenario("عدّاد التسبيح بيتزود ويتصفّر ويتحفظ", async ({ env }) => {
+  const initData = signInit(424244, env.TELEGRAM_TOKEN);
+  const s0 = await apiPost(env, "/api/tasbih", { initData, action: "state" });
+  assert(s0.ok && s0.count === 0, "البداية مش صفر: " + JSON.stringify(s0));
+  await apiPost(env, "/api/tasbih", { initData, action: "inc", target: 99 });
+  const s2 = await apiPost(env, "/api/tasbih", { initData, action: "inc" });
+  assert(s2.count === 2, "العدّاد مش 2: " + s2.count);
+  assert(s2.target === 99, "الهدف مش 99");
+  const s3 = await apiPost(env, "/api/tasbih", { initData, action: "reset" });
+  assert(s3.count === 0, "التصفير ما اشتغلش");
+});
+
+await scenario("الأذكار بترجع أبواب ونصوص وأعداد", async ({ env }) => {
+  const initData = signInit(424245, env.TELEGRAM_TOKEN);
+  const d = await apiPost(env, "/api/adhkar", { initData });
+  assert(d.ok && d.chapters.length >= 5, "أبواب ناقصة");
+  const all = d.chapters.flatMap((c) => c.entries);
+  assert(all.length > 50, "نصوص قليلة");
+  assert(all.every((e) => typeof e.count === "number" && e.count >= 1), "عدد ناقص");
+  assert(all.some((e) => e.count > 1), "مفيش ولا ذكر بعدد أكبر من واحد");
+});
+
+await scenario("بنك الأسئلة كبير ومصادره كاملة", async () => {
+  const { QUIZ } = await import("../src/data/quiz.js");
+  assert(QUIZ.length >= 300, "البنك صغير: " + QUIZ.length);
+  assert(QUIZ.every((q) => q.source && q.status), "سؤال من غير مصدر");
+  assert(QUIZ.filter((q) => q.basis === "ayah").length >= 100, "أسئلة الآيات قليلة");
+  const quran = QUIZ.filter((q) => q.cat === "quran");
+  assert(quran.every((q) => /سورة/.test(q.source)), "مصدر قرآني من غير سورة");
+});
+
 console.log(`\n${passes} نجحوا، ${failures} فشلوا`);
 if (failures > 0) process.exit(1);
